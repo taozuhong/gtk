@@ -1,0 +1,11 @@
+version: 1
+product: Gtk4Demo
+bundleID: org.gtk.Demo4
+infoPath: Info.plist
+entitlementsPath: Entitlements.plist
+iconPath: AppIcon.png
+resources:
+  - Frameworks
+  - share
+  - etc
+  - fonts

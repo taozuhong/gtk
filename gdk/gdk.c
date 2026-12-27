@@ -90,6 +90,15 @@ G_STATIC_ASSERT (G_ALIGNOF (gsize) == G_ALIGNOF (void *));
  */
 
 /**
+ * GDK_WINDOWING_IOS:
+ *
+ * The `GDK_WINDOWING_IOS` macro is defined if the iOS backend
+ * is supported.
+ *
+ * Use this macro to guard code that is specific to the iOS backend.
+ */
+
+/**
  * GDK_DISABLE_DEPRECATION_WARNINGS:
  *
  * A macro that should be defined before including the gdk.h header.

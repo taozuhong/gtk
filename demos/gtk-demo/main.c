@@ -19,6 +19,9 @@
 
 #include "config.h"
 #include <gtk/gtk.h>
+#ifdef GDK_WINDOWING_IOS
+#include <gdk/ios/gdkios.h>
+#endif
 #include <gmodule.h>
 #include <glib/gstdio.h>
 #include <glib/gi18n.h>
@@ -1129,9 +1132,47 @@ out:
   return 0;
 }
 
+#ifdef GDK_WINDOWING_IOS
+/* On iOS, UIKit owns main() and must boot before gtk_init(). When built as
+ * a shared library (GTK4_DEMO_LIBRARY), the launcher owns main() and calls
+ * gdk_ios_main() before invoking gtk4_demo_main(). */
+#ifndef GTK4_DEMO_LIBRARY
+static int gtk4_demo_main (int argc, char **argv);
+
+static void
+gtk4_demo_ios_main (gpointer user_data)
+{
+  int argc = 1;
+  char *argv[] = { (char *) "gtk4-demo", NULL };
+
+  gtk4_demo_main (argc, argv);
+}
+
 G_MODULE_EXPORT
 int
 main (int argc, char **argv)
+{
+  return gdk_ios_main (argc, argv, gtk4_demo_ios_main, NULL);
+}
+#endif
+
+static gboolean
+gtk4_demo_ios_autoquit (gpointer data)
+{
+  g_application_quit (G_APPLICATION (data));
+  return G_SOURCE_REMOVE;
+}
+
+#ifdef GTK4_DEMO_LIBRARY
+#define GTK4_DEMO_ENTRY G_MODULE_EXPORT int gtk4_demo_main
+#else
+#define GTK4_DEMO_ENTRY static int gtk4_demo_main
+#endif
+#else
+#define GTK4_DEMO_ENTRY G_MODULE_EXPORT int main
+#endif
+
+GTK4_DEMO_ENTRY (int argc, char **argv)
 {
   GtkApplication *app;
   static GActionEntry app_entries[] = {
@@ -1174,7 +1215,22 @@ main (int argc, char **argv)
   g_signal_connect (app, "command-line", G_CALLBACK (command_line), NULL);
   g_signal_connect (app, "activate", G_CALLBACK (activate), NULL);
 
+#ifdef GDK_WINDOWING_IOS
+  /* The UIKit display-link pump drives the GLib main context instead of a
+   * blocking GMainLoop. GTK_IOS_AUTOQUIT lets automated tests terminate
+   * cleanly after the given number of seconds. */
+  if (g_getenv ("GTK_IOS_AUTOQUIT") != NULL)
+    {
+      int seconds = atoi (g_getenv ("GTK_IOS_AUTOQUIT"));
+
+      if (seconds > 0)
+        g_timeout_add_seconds (seconds, gtk4_demo_ios_autoquit, app);
+    }
+
+  gdk_ios_application_run (G_APPLICATION (app));
+#else
   g_application_run (G_APPLICATION (app), argc, argv);
+#endif
 
   return 0;
 }

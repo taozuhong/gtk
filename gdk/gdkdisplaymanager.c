@@ -40,6 +40,10 @@
 #include "android/gdkandroiddisplay-private.h"
 #endif
 
+#ifdef GDK_WINDOWING_IOS
+#include "ios/gdkiosdisplay-private.h"
+#endif
+
 #ifdef GDK_WINDOWING_BROADWAY
 #include "broadway/gdkprivate-broadway.h"
 #endif
@@ -268,6 +272,9 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 static GdkBackend gdk_backends[] = {
 #ifdef GDK_WINDOWING_ANDROID
   { "android", _gdk_android_display_open },
+#endif
+#ifdef GDK_WINDOWING_IOS
+  { "ios", _gdk_ios_display_open },
 #endif
 #ifdef GDK_WINDOWING_MACOS
   { "macos",   _gdk_macos_display_open },

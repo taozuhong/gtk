@@ -1,0 +1,27 @@
+[binaries]
+c = '@IOS_CC@'
+cpp = '@IOS_CXX@'
+objc = '@IOS_CC@'
+objcxx = '@IOS_CXX@'
+ar = '@IOS_AR@'
+strip = '@IOS_STRIP@'
+pkgconfig = '@IOS_PKG_CONFIG@'
+
+[host_machine]
+system = 'ios'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+
+[built-in options]
+c_args = ['-isysroot', '@IOS_SDK@', '-target', '@IOS_CLANG_TARGET@', '-miphoneos-version-min=@IOS_MIN_VERSION@', '-fobjc-arc', '-Wno-unused-command-line-argument']
+c_link_args = ['-isysroot', '@IOS_SDK@', '-target', '@IOS_CLANG_TARGET@', '-miphoneos-version-min=@IOS_MIN_VERSION@', '-Wl,-rpath,@executable_path/Frameworks']
+cpp_args = ['-isysroot', '@IOS_SDK@', '-target', '@IOS_CLANG_TARGET@', '-miphoneos-version-min=@IOS_MIN_VERSION@']
+cpp_link_args = ['-isysroot', '@IOS_SDK@', '-target', '@IOS_CLANG_TARGET@', '-miphoneos-version-min=@IOS_MIN_VERSION@', '-Wl,-rpath,@executable_path/Frameworks']
+
+[properties]
+# -isysroot is already passed explicitly in the compiler arguments. Setting
+# sys_root here would make Meson prepend the SDK path to the absolute paths
+# returned by pkg-config for dependencies installed under IOS_PREFIX.
+pkg_config_libdir = ['@IOS_PREFIX@/lib/pkgconfig', '@IOS_PREFIX@/share/pkgconfig']
+needs_exe_wrapper = true

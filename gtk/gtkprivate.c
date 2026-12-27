@@ -32,8 +32,9 @@
 #include "gtkprivate.h"
 #include "gtkresources.h"
 
-
-#if !defined (G_OS_WIN32) && !(defined (GDK_WINDOWING_MACOS) && defined (QUARTZ_RELOCATION))
+#if !defined(G_OS_WIN32) &&                                          \
+    !(defined(GDK_WINDOWING_MACOS) && defined(QUARTZ_RELOCATION)) && \
+    !defined(GDK_WINDOWING_IOS)
 
 const char *
 _gtk_get_datadir (void)

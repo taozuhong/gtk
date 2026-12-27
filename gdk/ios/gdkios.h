@@ -1,32 +1,33 @@
 /*
- * gdkios.h — public entry point of the GDK iOS backend.
+ * Copyright (c) 2026 The GTK Team
  *
- * iOS applications cannot own main(): UIKit must run UIApplicationMain on
- * the main thread. GTK applications therefore enter through
- * gdk_ios_main(), which boots UIKit, then invokes the supplied callback
- * (where the application calls gtk_init() and builds its UI) once the
- * platform shell is ready. The GLib main context is pumped from the UIKit
- * run loop, so everything runs on the main thread.
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see <http://www.gnu.org/licenses/>.
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 
 #pragma once
 
-#include <glib.h>
-#include <gio/gio.h>
+#include <gdk/gdk.h>
 
-G_BEGIN_DECLS
+#define __GDKIOS_H_INSIDE__
 
-typedef void (*GdkIOSMainFunc) (gpointer user_data);
+#include <gdk/ios/gdkiosdevice.h>
+#include <gdk/ios/gdkiosdisplay.h>
+#include <gdk/ios/gdkiosinit.h>
+#include <gdk/ios/gdkiosmonitor.h>
+#include <gdk/ios/gdkiosseat.h>
+#include <gdk/ios/gdkiossurface.h>
 
-int gdk_ios_main (int argc, char **argv,
-                  GdkIOSMainFunc main_func, gpointer user_data);
-
-/* Use instead of g_application_run(): registers + activates the
- * application; the backend's UIKit-driven pump replaces the blocking
- * main loop. Returns 0 on success (immediately; the process keeps
- * running under UIApplicationMain). */
-int gdk_ios_application_run (GApplication *app);
-
-G_END_DECLS
+#undef __GDKIOS_H_INSIDE__
