@@ -30,16 +30,6 @@
 #include "gdkiosinit-private.h"
 #include "gdkiossurface-private.h"
 
-struct _GdkIOSVulkanContext
-{
-  GdkVulkanContext parent_instance;
-};
-
-struct _GdkIOSVulkanContextClass
-{
-  GdkVulkanContextClass parent_class;
-};
-
 G_DEFINE_TYPE (GdkIOSVulkanContext, gdk_ios_vulkan_context, GDK_TYPE_VULKAN_CONTEXT)
 
 static VkResult

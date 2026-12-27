@@ -1,8 +1,7 @@
 #include "config.h"
 
 #include "gskvulkanrenderer.h"
-
-#include "gskgpurendererprivate.h"
+#include "gskvulkanrendererprivate.h"
 
 #include <glib/gi18n-lib.h>
 
@@ -16,21 +15,6 @@
 #include "gdk/gdkvulkancontextprivate.h"
 #include "gdk/gdkdisplayprivate.h"
 #endif
-
-struct _GskVulkanRenderer
-{
-  GskGpuRenderer parent_instance;
-
-#ifdef GDK_RENDERING_VULKAN
-  guint n_targets;
-  GskGpuImage **targets;
-#endif
-};
-
-struct _GskVulkanRendererClass
-{
-  GskGpuRendererClass parent_class;
-};
 
 G_DEFINE_TYPE (GskVulkanRenderer, gsk_vulkan_renderer, GSK_TYPE_GPU_RENDERER)
 
@@ -81,17 +65,20 @@ gsk_vulkan_renderer_update_images_cb (GdkVulkanContext  *context,
     }
 }
 
-static GdkDrawContext *
-gsk_vulkan_renderer_create_context (GskGpuRenderer       *renderer,
-                                    GdkDisplay           *display,
-                                    GdkSurface           *surface,
-                                    GskGpuOptimizations  *supported,
-                                    GError              **error)
+GdkDrawContext *
+gsk_vulkan_renderer_create_context_for_type (GskVulkanRenderer    *self,
+                                             GdkDisplay           *display,
+                                             GdkSurface           *surface,
+                                             GType                 context_type,
+                                             GskGpuOptimizations  *supported,
+                                             GError              **error)
 {
-  GskVulkanRenderer *self = GSK_VULKAN_RENDERER (renderer);
   GdkVulkanContext *context;
 
-  context = gdk_display_create_vulkan_context (display, surface, error);
+  if (context_type == G_TYPE_INVALID)
+    context = gdk_display_create_vulkan_context (display, surface, error);
+  else
+    context = gdk_display_create_vulkan_context_with_type (display, surface, context_type, error);
   if (context == NULL)
     return NULL;
 
@@ -108,6 +95,21 @@ gsk_vulkan_renderer_create_context (GskGpuRenderer       *renderer,
     *supported &= ~GSK_GPU_OPTIMIZE_PROFILE;
 
   return GDK_DRAW_CONTEXT (context);
+}
+
+static GdkDrawContext *
+gsk_vulkan_renderer_create_context (GskGpuRenderer       *renderer,
+                                    GdkDisplay           *display,
+                                    GdkSurface           *surface,
+                                    GskGpuOptimizations  *supported,
+                                    GError              **error)
+{
+  return gsk_vulkan_renderer_create_context_for_type (GSK_VULKAN_RENDERER (renderer),
+                                                      display,
+                                                      surface,
+                                                      G_TYPE_INVALID,
+                                                      supported,
+                                                      error);
 }
 
 static void

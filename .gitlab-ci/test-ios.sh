@@ -24,6 +24,7 @@
 #   X86SIM_DATA / X86SIM_CACHE   x86Sim data/cache directories
 #   X86SIM_BOOT_SECS         boot timeout (default: 900)
 #   GTK_IOS_RUN_SECONDS      seconds before GTK_IOS_AUTOQUIT fires (default: 20)
+#   GTK_IOS_GSK_DEBUG        optional GSK_DEBUG value passed to the app
 #   GTK_IOS_TEST_RESULT_DIR  directory for logs, screenshots and report
 
 set -euo pipefail
@@ -257,12 +258,17 @@ log "Installing $IPA_PATH"
 "$X86SIM" --phone "$X86SIM_DEVICE" install "$IPA_PATH"
 
 log "Launching $BUNDLE_ID with GSK_RENDERER=$GSK_RENDERER"
+launch_env=(--env "GSK_RENDERER=$GSK_RENDERER"
+            --env "GTK_IOS_AUTOQUIT=$RUN_SECONDS")
+if [ -n "${GTK_IOS_GSK_DEBUG:-}" ]; then
+  launch_env+=(--env "GSK_DEBUG=$GTK_IOS_GSK_DEBUG")
+fi
+
 set +e
 timeout "$((RUN_SECONDS + 45))" \
   "$X86SIM" --phone "$X86SIM_DEVICE" launch \
     --console \
-    --env "GSK_RENDERER=$GSK_RENDERER" \
-    --env "GTK_IOS_AUTOQUIT=$RUN_SECONDS" \
+    "${launch_env[@]}" \
     --terminate-running-process \
     "$BUNDLE_ID" > "$console_log" 2>&1
 launch_status=$?

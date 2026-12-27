@@ -226,6 +226,10 @@ gboolean            gdk_display_has_vulkan_feature    (GdkDisplay       *self,
 GdkVulkanContext *  gdk_display_create_vulkan_context (GdkDisplay       *self,
                                                        GdkSurface       *surface,
                                                        GError          **error);
+GdkVulkanContext *  gdk_display_create_vulkan_context_with_type (GdkDisplay       *self,
+                                                                 GdkSurface       *surface,
+                                                                 GType             context_type,
+                                                                 GError          **error);
 
 GdkGLContext *      gdk_display_get_gl_context        (GdkDisplay       *self);
 

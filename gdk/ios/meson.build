@@ -22,6 +22,7 @@ gdk_ios_sources = files([
 
 if have_vulkan
   gdk_ios_sources += files([
+    'gdkiosmetalcontext.c',
     'gdkiosvulkancontext.c',
   ])
 endif

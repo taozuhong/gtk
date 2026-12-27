@@ -45,8 +45,17 @@ gsk_gpu_clear_op_vk_command (GskGpuOp              *op,
 {
   GskGpuClearOp *self = (GskGpuClearOp *) op;
   VkClearValue clear_value;
+  VkRect2D scissor = {
+    { self->rect.x, self->rect.y },
+    { self->rect.width, self->rect.height },
+  };
 
   memcpy (clear_value.color.float32, self->color, sizeof (float) * 4);
+
+  /* vkCmdClearAttachments is clipped by the current scissor rectangle, just
+   * like glClear is clipped by GL_SCISSOR_BOX. Set the scissor to the clear
+   * rectangle for the duration of the clear and restore it afterwards. */
+  vkCmdSetScissor (state->vk_command_buffer, 0, 1, &scissor);
 
   vkCmdClearAttachments (state->vk_command_buffer,
                          1,
@@ -64,6 +73,16 @@ gsk_gpu_clear_op_vk_command (GskGpuOp              *op,
                            0,
                            1
                          });
+
+  if (state->vk_scissor_valid)
+    vkCmdSetScissor (state->vk_command_buffer, 0, 1, &state->vk_scissor);
+
+  /* MoltenVK implements vkCmdClearAttachments by restarting the Metal render
+   * encoder, which drops the descriptor sets bound so far. Invalidate the
+   * cached image and clip mask bindings so the next shader re-binds them. */
+  state->current_images[0] = NULL;
+  state->current_images[1] = NULL;
+  state->clip_mask = NULL;
 
   return op->next;
 }

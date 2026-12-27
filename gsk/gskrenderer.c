@@ -43,6 +43,9 @@
 
 #include "gpu/gskglrenderer.h"
 #include "gpu/gskvulkanrenderer.h"
+#if defined(GDK_WINDOWING_IOS) && defined(GDK_RENDERING_VULKAN)
+#include "gpu/gskmetalrendererprivate.h"
+#endif
 #include "gdk/gdkvulkancontextprivate.h"
 #include "gdk/gdkdisplayprivate.h"
 
@@ -507,11 +510,11 @@ get_renderer_for_name (const char *renderer_name)
     return GSK_TYPE_VULKAN_RENDERER;
 #endif
 #if defined(GDK_WINDOWING_IOS) && defined(GDK_RENDERING_VULKAN)
-  /* iOS has no native Vulkan driver. The Vulkan context is implemented on
-   * top of Metal with MoltenVK, so "metal" selects the same Metal-backed
-   * GPU renderer that "vulkan" uses on this platform. */
+  /* iOS has no native Vulkan driver. The Metal renderer uses the Metal
+   * context (backed by MoltenVK) while "vulkan" keeps using the Vulkan
+   * context. */
   else if (g_ascii_strcasecmp (renderer_name, "metal") == 0)
-    return GSK_TYPE_VULKAN_RENDERER;
+    return GSK_TYPE_METAL_RENDERER;
 #endif
   else if (g_ascii_strcasecmp (renderer_name, "help") == 0)
     {

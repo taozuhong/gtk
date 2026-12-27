@@ -161,9 +161,26 @@ gsk_gpu_shader_op_vk_command (GskGpuOp              *op,
 
   for (i = 0; i < n_ops; i += max_ops_per_draw)
     {
+      VkDeviceSize offset = self->vertex_offset + i * shader_op_class->vertex_size;
+
+      /* Instance data is stored in the vertex buffer as per-instance vertex
+       * attributes, so select the batch with the buffer binding offset
+       * instead of relying on a non-zero firstInstance. Some drivers and
+       * translation layers do not implement baseInstance for instanced
+       * vertex attributes. */
+      if (state->vk_vertex_buffer_offset != offset)
+        {
+          vkCmdBindVertexBuffers (state->vk_command_buffer,
+                                  0,
+                                  1,
+                                  &state->vk_vertex_buffer,
+                                  &offset);
+          state->vk_vertex_buffer_offset = offset;
+        }
+
       vkCmdDraw (state->vk_command_buffer,
                  shader_op_class->n_instances, MIN (max_ops_per_draw, n_ops - i),
-                 0, self->vertex_offset / shader_op_class->vertex_size + i);
+                 0, 0);
     }
  
   return next;

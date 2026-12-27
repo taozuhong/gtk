@@ -38,6 +38,16 @@ G_BEGIN_DECLS
 typedef struct _GdkIOSVulkanContext GdkIOSVulkanContext;
 typedef struct _GdkIOSVulkanContextClass GdkIOSVulkanContextClass;
 
+struct _GdkIOSVulkanContext
+{
+  GdkVulkanContext parent_instance;
+};
+
+struct _GdkIOSVulkanContextClass
+{
+  GdkVulkanContextClass parent_class;
+};
+
 GType gdk_ios_vulkan_context_get_type (void);
 
 G_END_DECLS

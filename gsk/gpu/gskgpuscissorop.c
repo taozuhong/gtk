@@ -41,13 +41,13 @@ gsk_gpu_scissor_op_vk_command (GskGpuOp              *op,
 {
   GskGpuScissorOp *self = (GskGpuScissorOp *) op;
 
-  vkCmdSetScissor (state->vk_command_buffer,
-                   0,
-                   1,
-                   &(VkRect2D) {
-                     { self->rect.x, self->rect.y },
-                     { self->rect.width, self->rect.height },
-                   });
+  state->vk_scissor = (VkRect2D) {
+    { self->rect.x, self->rect.y },
+    { self->rect.width, self->rect.height },
+  };
+  state->vk_scissor_valid = TRUE;
+
+  vkCmdSetScissor (state->vk_command_buffer, 0, 1, &state->vk_scissor);
 
   return op->next;
 }
