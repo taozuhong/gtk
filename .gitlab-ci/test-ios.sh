@@ -49,8 +49,38 @@ console_log="$RESULT_DIR/console-$GSK_RENDERER.log"
 device_log="$RESULT_DIR/logs-$GSK_RENDERER.log"
 state_log="$RESULT_DIR/app-state-$GSK_RENDERER.log"
 screenshot="$RESULT_DIR/screenshot-$GSK_RENDERER.png"
+junit_file="$RESULT_DIR/ios-verify-$GSK_RENDERER.junit.xml"
 
 log () { printf '==> %s\n' "$*"; }
+
+xml_escape () {
+  printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' \
+    -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
+}
+
+# Emit a JUnit report so GitLab surfaces the verification in the Test tab.
+write_junit () {
+  local status="$1" message="${2:-}" duration="$SECONDS"
+  local failures=1 escaped
+  if [ "$status" = "PASS" ]; then failures=0; fi
+  escaped="$(xml_escape "$message")"
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    printf '<testsuite name="ios-verify-%s" tests="1" failures="%s" errors="0" time="%s">\n' \
+      "$GSK_RENDERER" "$failures" "$duration"
+    if [ "$status" = "PASS" ]; then
+      printf '  <testcase classname="%s" name="GSK_RENDERER=%s" time="%s"/>\n' \
+        "$BUNDLE_ID" "$GSK_RENDERER" "$duration"
+    else
+      printf '  <testcase classname="%s" name="GSK_RENDERER=%s" time="%s">\n' \
+        "$BUNDLE_ID" "$GSK_RENDERER" "$duration"
+      printf '    <failure message="%s">%s</failure>\n' "$escaped" "$escaped"
+      echo '  </testcase>'
+    fi
+    echo '</testsuite>'
+  } > "$junit_file"
+}
+
 die () {
   printf 'ERROR: %s\n' "$*" >&2
   if [ -n "${report_file:-}" ] && [ -f "$report_file" ]; then
@@ -58,6 +88,9 @@ die () {
       echo "Status: BLOCKED"
       echo "Reason: $*"
     } >> "$report_file"
+  fi
+  if [ -d "$RESULT_DIR" ] && [ -n "${junit_file:-}" ]; then
+    write_junit "FAIL" "$*" || true
   fi
   exit 1
 }
@@ -84,6 +117,14 @@ while [ "$#" -gt 0 ]; do
     *) die "Unknown argument: $1" ;;
   esac
 done
+
+# --renderer may have changed GSK_RENDERER after the paths were initialized.
+report_file="$RESULT_DIR/ios-verify-$GSK_RENDERER.report"
+console_log="$RESULT_DIR/console-$GSK_RENDERER.log"
+device_log="$RESULT_DIR/logs-$GSK_RENDERER.log"
+state_log="$RESULT_DIR/app-state-$GSK_RENDERER.log"
+screenshot="$RESULT_DIR/screenshot-$GSK_RENDERER.png"
+junit_file="$RESULT_DIR/ios-verify-$GSK_RENDERER.junit.xml"
 
 mkdir -p "$RESULT_DIR"
 
@@ -114,6 +155,7 @@ get_x86sim () {
   fi
 
   if [ ! -f "$appimage" ]; then
+    mkdir -p "$(dirname "$appimage")"
     log "Downloading x86Sim $X86SIM_VERSION from $GH_MIRROR"
     curl -fL --retry 3 --retry-delay 2 -o "$appimage" \
       "$GH_MIRROR/x86sim/x86sim/releases/download/v${X86SIM_VERSION}/x86sim-${X86SIM_VERSION}-x86_64.AppImage"
@@ -175,19 +217,32 @@ if ! runtime_downloaded; then
     log "Retrying runtime fetch ($attempt/3)"
   done
 fi
-"$X86SIM" aot update
+"$X86SIM" aot update || die "Failed to update the x86Sim AOT cache"
 
 if ! "$X86SIM" device list | grep -qw "$X86SIM_DEVICE"; then
   log "Creating device $X86SIM_DEVICE ($X86SIM_MODEL)"
-  "$X86SIM" device create --model "$X86SIM_MODEL" "$X86SIM_DEVICE"
+  "$X86SIM" device create --model "$X86SIM_MODEL" "$X86SIM_DEVICE" \
+    || die "Failed to create device $X86SIM_DEVICE"
 fi
 
 log "Booting device $X86SIM_DEVICE if needed"
 if "$X86SIM" --phone "$X86SIM_DEVICE" wait home 5 >/dev/null 2>&1; then
   log "Device $X86SIM_DEVICE is already booted"
 else
-  "$X86SIM" start "$X86SIM_DEVICE" --wait 120
-  "$X86SIM" --phone "$X86SIM_DEVICE" wait home "$X86SIM_BOOT_SECS"
+  if ! "$X86SIM" start "$X86SIM_DEVICE" --wait 120; then
+    die "Failed to start device $X86SIM_DEVICE"
+  fi
+  if ! "$X86SIM" --phone "$X86SIM_DEVICE" wait home "$X86SIM_BOOT_SECS"; then
+    # A stalled cold boot is usually cleared by restarting the device.
+    log "Device $X86SIM_DEVICE did not finish booting; restarting it"
+    "$X86SIM" stop "$X86SIM_DEVICE" >/dev/null 2>&1 || true
+    if ! "$X86SIM" start "$X86SIM_DEVICE" --wait 120; then
+      die "Failed to restart device $X86SIM_DEVICE"
+    fi
+    if ! "$X86SIM" --phone "$X86SIM_DEVICE" wait home "$X86SIM_BOOT_SECS"; then
+      die "Device $X86SIM_DEVICE did not finish booting within ${X86SIM_BOOT_SECS}s"
+    fi
+  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -261,6 +316,7 @@ fi
 {
   echo "Status: $status"
   echo "GSK_RENDERER: $GSK_RENDERER"
+  echo "Duration: ${SECONDS}s"
   echo "Launch exit code: $launch_status"
   echo "Launched PID: ${app_pid:-unknown}"
   echo "Console log: $console_log"
@@ -284,8 +340,11 @@ fi
   tail -n 80 "$device_log"
 } >> "$report_file"
 
+write_junit "$status" "${reasons[*]:-}"
+
 log "Verification result: $status (GSK_RENDERER=$GSK_RENDERER)"
 log "Report: $report_file"
+log "JUnit: $junit_file"
 
 if [ "$status" != "PASS" ]; then
   for reason in "${reasons[@]}"; do
