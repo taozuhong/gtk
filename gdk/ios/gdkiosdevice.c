@@ -21,6 +21,7 @@
 
 #include "gdkiosdevice-private.h"
 #include "gdkiosdisplay-private.h"
+#include "gdkiosevents-private.h"
 
 G_DEFINE_TYPE (GdkIOSDevice, gdk_ios_device, GDK_TYPE_DEVICE)
 
@@ -39,22 +40,33 @@ gdk_ios_device_surface_at_position (GdkDevice *device,
 {
   GdkIOSDisplay *display = gdk_ios_display_get_instance ();
   GdkIOSSurface *surface;
+  double root_x = 0;
+  double root_y = 0;
+  double local_x = 0;
+  double local_y = 0;
+  GdkModifierType state = 0;
 
   if (display == NULL)
     return NULL;
 
-  surface = _gdk_ios_display_surface_at (display, 0, 0, NULL, NULL);
+  _gdk_ios_events_get_pointer_state (&root_x, &root_y, &state);
+  surface = _gdk_ios_display_surface_at (display, root_x, root_y,
+                                         &local_x, &local_y);
   if (surface == NULL && display->toplevels != NULL)
-    surface = GDK_IOS_SURFACE (display->toplevels->data);
+    {
+      surface = GDK_IOS_SURFACE (display->toplevels->data);
+      local_x = root_x - GDK_SURFACE (surface)->x;
+      local_y = root_y - GDK_SURFACE (surface)->y;
+    }
   if (surface == NULL)
     return NULL;
 
   if (win_x)
-    *win_x = 0;
+    *win_x = local_x;
   if (win_y)
-    *win_y = 0;
+    *win_y = local_y;
   if (mask)
-    *mask = 0;
+    *mask = state;
 
   return GDK_SURFACE (surface);
 }

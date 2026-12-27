@@ -24,6 +24,7 @@
 #include "gdkiosdisplay-private.h"
 #include "gdkiosevents-private.h"
 #include "gdkiosinit-private.h"
+#include "gdkioskeysyms-private.h"
 
 static double pointer_x;
 static double pointer_y;
@@ -212,13 +213,17 @@ _gdk_ios_events_deliver_scroll (double dx,
 
 void
 _gdk_ios_events_deliver_key (GdkEventType type,
+                             guint keycode,
                              guint keyval,
                              GdkModifierType state)
 {
   GdkIOSDisplay *display = get_display ();
   GdkSurface *target;
   gboolean is_modifier;
+  guint normal;
+  guint level;
   GdkTranslatedKey translated;
+  GdkTranslatedKey no_lock;
 
   if (display == NULL || display->toplevels == NULL ||
       keyval == GDK_KEY_VoidSymbol)
@@ -228,16 +233,21 @@ _gdk_ios_events_deliver_key (GdkEventType type,
   is_modifier = ((keyval >= GDK_KEY_Shift_L && keyval <= GDK_KEY_Hyper_R) ||
                  keyval == GDK_KEY_Caps_Lock);
 
+  normal = _gdk_ios_keysyms_translate_keycode (keycode, FALSE);
+  level = (normal != GDK_KEY_VoidSymbol && normal != keyval) ? 1 : 0;
+
   translated.keyval = keyval;
-  translated.consumed = 0;
+  translated.consumed = level ? GDK_SHIFT_MASK : 0;
   translated.layout = 0;
-  translated.level = 0;
+  translated.level = level;
+
+  no_lock = translated;
+  no_lock.consumed = 0;
 
   _gdk_ios_display_deliver_event (display,
                                   gdk_key_event_new (type, target,
                                                      display->core_keyboard,
                                                      event_time_now (),
-                                                     keyval, /* identity keymap: keycode == keyval */
-                                                     state, is_modifier,
-                                                     &translated, &translated, NULL));
+                                                     keycode, state, is_modifier,
+                                                     &translated, &no_lock, NULL));
 }

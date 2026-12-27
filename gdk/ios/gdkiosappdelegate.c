@@ -26,6 +26,7 @@
 #include "gdkdebugprivate.h"
 
 #include "gdkiosdisplay-private.h"
+#include "gdkiosdnd-private.h"
 #include "gdkiosevents-private.h"
 #include "gdkiosinit-private.h"
 #include "gdkiosview-private.h"
@@ -203,6 +204,7 @@ _gdk_ios_shell_forget_surface (GdkIOSSurface *surface)
   shell_window = self.window;
   shell_view = view;
   shell_ready = TRUE;
+  _gdk_ios_dnd_install ((__bridge gpointer) view);
 
   GDK_DEBUG (MISC, "iOS shell ready: %.0fx%.0f scale=%.2f",
              (double) self.window.bounds.size.width,

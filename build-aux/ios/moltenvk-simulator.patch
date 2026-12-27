@@ -1,0 +1,15 @@
+--- a/MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm
++++ b/MoltenVK/MoltenVK/GPUObjects/MVKDevice.mm
+@@ -2473,6 +2473,12 @@
+ 	_metalFeatures.renderLinearTextures = _gpuCapabilities.supportsRenderLinearTextures;
+ 	_metalFeatures.nativeTextureSwizzle = false;
+ 
++#if MVK_OS_SIMULATOR
++	// The simulator Metal device does not advertise any GPU family, but its
++	// draw implementation supports non-zero base vertex and instance values.
++	_metalFeatures.baseVertexInstanceDrawing = true;
++#endif
++
+ 	if (supportsMTLGPUFamily(Mac1)) {
+ 		_metalFeatures.mtlBufferAlignment = 256;
+ 		_metalFeatures.mtlConstantBufferAlignment = 32;

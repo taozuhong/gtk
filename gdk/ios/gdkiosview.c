@@ -169,6 +169,7 @@ live_touch_count (UIEvent *event)
                                       is_stop, FALSE);
       multi_touch_active = FALSE;
       break;
+    case UIGestureRecognizerStatePossible:
     default:
       break;
     }
@@ -292,11 +293,12 @@ live_touch_count (UIEvent *event)
     {
       if (press.key != nil)
         {
+          guint keycode = (guint) press.key.keyCode;
           guint keyval = _gdk_ios_keysyms_get_keyval (press.key);
           GdkModifierType state = _gdk_ios_keysyms_get_modifiers (press.key.modifierFlags);
 
           _gdk_ios_events_set_modifiers (state);
-          _gdk_ios_events_deliver_key (GDK_KEY_PRESS, keyval, state);
+          _gdk_ios_events_deliver_key (GDK_KEY_PRESS, keycode, keyval, state);
           handled = YES;
         }
     }
@@ -313,11 +315,12 @@ live_touch_count (UIEvent *event)
     {
       if (press.key != nil)
         {
+          guint keycode = (guint) press.key.keyCode;
           guint keyval = _gdk_ios_keysyms_get_keyval (press.key);
           GdkModifierType state = _gdk_ios_keysyms_get_modifiers (press.key.modifierFlags);
 
           _gdk_ios_events_set_modifiers (state);
-          _gdk_ios_events_deliver_key (GDK_KEY_RELEASE, keyval, state);
+          _gdk_ios_events_deliver_key (GDK_KEY_RELEASE, keycode, keyval, state);
           handled = YES;
         }
     }

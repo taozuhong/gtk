@@ -169,8 +169,8 @@ get_x86sim () {
 }
 
 X86SIM="$(get_x86sim)"
-export X86SIM_DATA="${X86SIM_DATA:-$BUILD_DIR/x86sim/data}"
-export X86SIM_CACHE="${X86SIM_CACHE:-$BUILD_DIR/x86sim/cache}"
+export X86SIM_DATA="${X86SIM_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/x86sim}"
+export X86SIM_CACHE="${X86SIM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/x86sim}"
 
 # ---------------------------------------------------------------------------
 # 2. Prepare the iOS simulator runtime and boot a device
@@ -226,6 +226,10 @@ if ! "$X86SIM" device list | grep -qw "$X86SIM_DEVICE"; then
 fi
 
 log "Booting device $X86SIM_DEVICE if needed"
+# An app left in the foreground hides the home screen, so leave it first.
+if ! "$X86SIM" --phone "$X86SIM_DEVICE" wait home 5 >/dev/null 2>&1; then
+  timeout 15 "$X86SIM" --phone "$X86SIM_DEVICE" press home >/dev/null 2>&1 || true
+fi
 if "$X86SIM" --phone "$X86SIM_DEVICE" wait home 5 >/dev/null 2>&1; then
   log "Device $X86SIM_DEVICE is already booted"
 else
@@ -269,6 +273,10 @@ set -e
 "$X86SIM" --phone "$X86SIM_DEVICE" app-state "$BUNDLE_ID" > "$state_log" 2>&1 || true
 "$X86SIM" --phone "$X86SIM_DEVICE" logs "$BUNDLE_ID" > "$device_log" 2>&1 || true
 "$X86SIM" --phone "$X86SIM_DEVICE" screenshot "$screenshot" > "$RESULT_DIR/screenshot-$GSK_RENDERER.log" 2>&1 || true
+
+# Leave the device on the home screen so the next run can start immediately.
+"$X86SIM" --phone "$X86SIM_DEVICE" terminate "$BUNDLE_ID" >/dev/null 2>&1 || true
+"$X86SIM" --phone "$X86SIM_DEVICE" press home >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------------------
 # 4. Evaluate the result and write a confirmation report

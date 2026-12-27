@@ -702,6 +702,16 @@ ios:test:cairo:
   variables:
     GSK_RENDERER: "cairo"
 
+ios:test:vulkan:
+  extends: '.ios-test'
+  variables:
+    GSK_RENDERER: "vulkan"
+
+ios:test:metal:
+  extends: '.ios-test'
+  variables:
+    GSK_RENDERER: "metal"
+
 .flatpak-defaults:
   image: "quay.io/gnome_infrastructure/gnome-runtime-images:gnome-master"
   stage: flatpak

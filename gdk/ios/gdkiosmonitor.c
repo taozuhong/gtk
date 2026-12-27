@@ -50,6 +50,7 @@ _gdk_ios_monitor_update (GdkIOSMonitor *self)
   gdk_monitor_set_connector (GDK_MONITOR (self), "ios-0");
   gdk_monitor_set_model (GDK_MONITOR (self), "iOS display");
   gdk_monitor_set_manufacturer (GDK_MONITOR (self), "Apple");
+  gdk_monitor_set_subpixel_layout (GDK_MONITOR (self), GDK_SUBPIXEL_LAYOUT_NONE);
 }
 
 GdkIOSMonitor *

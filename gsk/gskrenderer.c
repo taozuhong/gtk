@@ -506,6 +506,13 @@ get_renderer_for_name (const char *renderer_name)
   else if (g_ascii_strcasecmp (renderer_name, "vulkan") == 0)
     return GSK_TYPE_VULKAN_RENDERER;
 #endif
+#if defined(GDK_WINDOWING_IOS) && defined(GDK_RENDERING_VULKAN)
+  /* iOS has no native Vulkan driver. The Vulkan context is implemented on
+   * top of Metal with MoltenVK, so "metal" selects the same Metal-backed
+   * GPU renderer that "vulkan" uses on this platform. */
+  else if (g_ascii_strcasecmp (renderer_name, "metal") == 0)
+    return GSK_TYPE_VULKAN_RENDERER;
+#endif
   else if (g_ascii_strcasecmp (renderer_name, "help") == 0)
     {
       gdk_help_message ("Supported arguments for GSK_RENDERER environment variable:\n"
@@ -521,6 +528,9 @@ get_renderer_for_name (const char *renderer_name)
                         "    vulkan - Use the Vulkan renderer\n"
 #else
                         "    vulkan - Disabled during GTK build\n"
+#endif
+#if defined(GDK_WINDOWING_IOS) && defined(GDK_RENDERING_VULKAN)
+                        "     metal - Use the Metal-backed renderer\n"
 #endif
                         "      help - Print this help\n\n"
                         "The old OpenGL renderer has been removed in GTK 4.18, so using\n"

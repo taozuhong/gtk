@@ -25,6 +25,40 @@
 
 #include "gdkioskeysyms-private.h"
 
+/* Printable HID usages use the US layout as a fallback when UIKit does not
+ * provide layout-specific characters (for example while a command modifier is
+ * held). Special keys are resolved by their UIKit enum names below. */
+static const struct {
+  guint keycode;
+  guint keyval;
+  guint shifted_keyval;
+} keysym_table[] = {
+  { UIKeyboardHIDUsageKeyboard1, GDK_KEY_1, GDK_KEY_exclam },
+  { UIKeyboardHIDUsageKeyboard2, GDK_KEY_2, GDK_KEY_at },
+  { UIKeyboardHIDUsageKeyboard3, GDK_KEY_3, GDK_KEY_numbersign },
+  { UIKeyboardHIDUsageKeyboard4, GDK_KEY_4, GDK_KEY_dollar },
+  { UIKeyboardHIDUsageKeyboard5, GDK_KEY_5, GDK_KEY_percent },
+  { UIKeyboardHIDUsageKeyboard6, GDK_KEY_6, GDK_KEY_asciicircum },
+  { UIKeyboardHIDUsageKeyboard7, GDK_KEY_7, GDK_KEY_ampersand },
+  { UIKeyboardHIDUsageKeyboard8, GDK_KEY_8, GDK_KEY_asterisk },
+  { UIKeyboardHIDUsageKeyboard9, GDK_KEY_9, GDK_KEY_parenleft },
+  { UIKeyboardHIDUsageKeyboard0, GDK_KEY_0, GDK_KEY_parenright },
+  { UIKeyboardHIDUsageKeyboardSpacebar, GDK_KEY_space, GDK_KEY_space },
+  { UIKeyboardHIDUsageKeyboardHyphen, GDK_KEY_minus, GDK_KEY_underscore },
+  { UIKeyboardHIDUsageKeyboardEqualSign, GDK_KEY_equal, GDK_KEY_plus },
+  { UIKeyboardHIDUsageKeyboardOpenBracket, GDK_KEY_bracketleft, GDK_KEY_braceleft },
+  { UIKeyboardHIDUsageKeyboardCloseBracket, GDK_KEY_bracketright, GDK_KEY_braceright },
+  { UIKeyboardHIDUsageKeyboardBackslash, GDK_KEY_backslash, GDK_KEY_bar },
+  { UIKeyboardHIDUsageKeyboardNonUSPound, GDK_KEY_numbersign, GDK_KEY_asciitilde },
+  { UIKeyboardHIDUsageKeyboardSemicolon, GDK_KEY_semicolon, GDK_KEY_colon },
+  { UIKeyboardHIDUsageKeyboardQuote, GDK_KEY_apostrophe, GDK_KEY_quotedbl },
+  { UIKeyboardHIDUsageKeyboardGraveAccentAndTilde, GDK_KEY_grave, GDK_KEY_asciitilde },
+  { UIKeyboardHIDUsageKeyboardComma, GDK_KEY_comma, GDK_KEY_less },
+  { UIKeyboardHIDUsageKeyboardPeriod, GDK_KEY_period, GDK_KEY_greater },
+  { UIKeyboardHIDUsageKeyboardSlash, GDK_KEY_slash, GDK_KEY_question },
+  { UIKeyboardHIDUsageKeyboardNonUSBackslash, GDK_KEY_backslash, GDK_KEY_bar },
+};
+
 GdkModifierType
 _gdk_ios_keysyms_get_modifiers (UIKeyModifierFlags flags)
 {
@@ -45,9 +79,25 @@ _gdk_ios_keysyms_get_modifiers (UIKeyModifierFlags flags)
 }
 
 guint
-_gdk_ios_keysyms_get_keyval (UIKey *key)
+_gdk_ios_keysyms_translate_keycode (guint    hardware_keycode,
+                                    gboolean shifted)
 {
-  switch (key.keyCode)
+  if (hardware_keycode >= UIKeyboardHIDUsageKeyboardA &&
+      hardware_keycode <= UIKeyboardHIDUsageKeyboardZ)
+    {
+      guint offset = hardware_keycode - UIKeyboardHIDUsageKeyboardA;
+
+      return shifted ? GDK_KEY_A + offset : GDK_KEY_a + offset;
+    }
+
+  for (guint i = 0; i < G_N_ELEMENTS (keysym_table); i++)
+    {
+      if (keysym_table[i].keycode == hardware_keycode)
+        return shifted ? keysym_table[i].shifted_keyval
+                       : keysym_table[i].keyval;
+    }
+
+  switch (hardware_keycode)
     {
     case UIKeyboardHIDUsageKeyboardReturnOrEnter:
       return GDK_KEY_Return;
@@ -97,6 +147,46 @@ _gdk_ios_keysyms_get_keyval (UIKey *key)
       return GDK_KEY_Meta_R;
     case UIKeyboardHIDUsageKeyboardCapsLock:
       return GDK_KEY_Caps_Lock;
+    case UIKeyboardHIDUsageKeypadNumLock:
+      return GDK_KEY_Num_Lock;
+    case UIKeyboardHIDUsageKeyboardScrollLock:
+      return GDK_KEY_Scroll_Lock;
+    case UIKeyboardHIDUsageKeyboardPrintScreen:
+      return GDK_KEY_Print;
+    case UIKeyboardHIDUsageKeyboardPause:
+      return GDK_KEY_Pause;
+    case UIKeyboardHIDUsageKeypadSlash:
+      return GDK_KEY_KP_Divide;
+    case UIKeyboardHIDUsageKeypadAsterisk:
+      return GDK_KEY_KP_Multiply;
+    case UIKeyboardHIDUsageKeypadHyphen:
+      return GDK_KEY_KP_Subtract;
+    case UIKeyboardHIDUsageKeypadPlus:
+      return GDK_KEY_KP_Add;
+    case UIKeyboardHIDUsageKeypad1:
+      return GDK_KEY_KP_1;
+    case UIKeyboardHIDUsageKeypad2:
+      return GDK_KEY_KP_2;
+    case UIKeyboardHIDUsageKeypad3:
+      return GDK_KEY_KP_3;
+    case UIKeyboardHIDUsageKeypad4:
+      return GDK_KEY_KP_4;
+    case UIKeyboardHIDUsageKeypad5:
+      return GDK_KEY_KP_5;
+    case UIKeyboardHIDUsageKeypad6:
+      return GDK_KEY_KP_6;
+    case UIKeyboardHIDUsageKeypad7:
+      return GDK_KEY_KP_7;
+    case UIKeyboardHIDUsageKeypad8:
+      return GDK_KEY_KP_8;
+    case UIKeyboardHIDUsageKeypad9:
+      return GDK_KEY_KP_9;
+    case UIKeyboardHIDUsageKeypad0:
+      return GDK_KEY_KP_0;
+    case UIKeyboardHIDUsageKeypadPeriod:
+      return GDK_KEY_KP_Decimal;
+    case UIKeyboardHIDUsageKeypadEqualSign:
+      return GDK_KEY_KP_Equal;
     case UIKeyboardHIDUsageKeyboardF1:
       return GDK_KEY_F1;
     case UIKeyboardHIDUsageKeyboardF2:
@@ -122,17 +212,46 @@ _gdk_ios_keysyms_get_keyval (UIKey *key)
     case UIKeyboardHIDUsageKeyboardF12:
       return GDK_KEY_F12;
     default:
-      break;
+      return GDK_KEY_VoidSymbol;
+    }
+}
+
+guint
+_gdk_ios_keysyms_get_keyval (UIKey *key)
+{
+  GdkModifierType state = _gdk_ios_keysyms_get_modifiers (key.modifierFlags);
+  gboolean shifted = (state & (GDK_SHIFT_MASK | GDK_LOCK_MASK)) != 0;
+  guint keyval;
+
+  /* UIKit resolves the layout-specific character for printable keys. Avoid
+   * the control characters reported while Control or Command is held. */
+  if ((state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_META_MASK)) == 0)
+    {
+      NSString *chars = key.characters;
+
+      if (chars.length > 0)
+        {
+          unichar uc = [chars characterAtIndex:0];
+
+          if (uc >= 0x20 && uc != 0x7f)
+            {
+              keyval = gdk_unicode_to_keyval (uc);
+              if (keyval != GDK_KEY_VoidSymbol)
+                return keyval;
+            }
+        }
     }
 
-  NSString *chars = key.charactersIgnoringModifiers;
-  if (chars.length > 0)
-    {
-      gunichar uc = [chars characterAtIndex:0];
-      guint keyval = gdk_unicode_to_keyval (uc);
+  keyval = _gdk_ios_keysyms_translate_keycode (key.keyCode, shifted);
+  if (keyval != GDK_KEY_VoidSymbol)
+    return keyval;
 
-      if (keyval != (uc | 0x01000000) || uc >= 0x20)
-        return keyval;
+  if (key.charactersIgnoringModifiers.length > 0)
+    {
+      unichar uc = [key.charactersIgnoringModifiers characterAtIndex:0];
+
+      if (uc >= 0x20 && uc != 0x7f)
+        return gdk_unicode_to_keyval (uc);
     }
 
   return GDK_KEY_VoidSymbol;

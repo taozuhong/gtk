@@ -14,7 +14,17 @@ gdk_ios_sources = files([
   'gdkiosutils.c',
   'gdkiosview.c',
   'gdkiosappdelegate.c',
+  'gdkiosclipboard.c',
+  'gdkiosdnd.c',
+  'gdkiosdrag.c',
+  'gdkiosdrop.c',
 ])
+
+if have_vulkan
+  gdk_ios_sources += files([
+    'gdkiosvulkancontext.c',
+  ])
+endif
 
 gdk_ios_public_headers = files([
   'gdkios.h',
@@ -34,6 +44,7 @@ gdk_ios_frameworks = [
   'CoreGraphics',
   'CoreFoundation',
   'Foundation',
+  'Metal',
 ]
 
 gdk_ios_deps = [

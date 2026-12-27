@@ -287,6 +287,9 @@ for arg in "\$@"; do
 done
 args=()
 if [ "\$link" = 1 ]; then
+  if [ -f "${PREFIX}/lib/libclang_rt.ios.a" ]; then
+    args+=("-L${PREFIX}/lib" "-lclang_rt.ios")
+  fi
   args+=("-fuse-ld=$ld" "-mlinker-version=1200")
 fi
 # libtool strips -target from its link commands; restore it so clang always
@@ -346,6 +349,14 @@ build_dependencies () {
   bash "$AUX_DIR/build-deps.sh" "$CROSS_FILE" "$PREFIX" "$WORK_DIR"
 }
 
+prepare_vulkan () {
+  log "Preparing MoltenVK and Vulkan headers for iOS"
+  export GTK_IOS_GH_MIRROR="$GH_MIRROR"
+  export IOS_SDK IOS_CC IOS_CXX IOS_AR IOS_MIN_VERSION
+  export IOS_TARGET="arm64-apple-ios$IOS_MIN_VERSION"
+  bash "$AUX_DIR/prepare-vulkan.sh" "$PREFIX" "$BUILD_DIR"
+}
+
 build_gtk () {
   [ "${GTK_IOS_SKIP_GTK:-0}" = "1" ] && { log "Skipping GTK"; return; }
 
@@ -372,7 +383,7 @@ build_gtk () {
     -Ddefault_library=shared
     -Dsysprof=disabled
     -Dmedia-gstreamer=disabled
-    -Dvulkan=disabled)
+    -Dvulkan=enabled)
   if [ -d "$GTK_BUILD_DIR" ]; then
     meson setup --reconfigure "$GTK_BUILD_DIR" "$ROOT_DIR" \
       --cross-file "$CROSS_FILE" "${setup_args[@]}"
@@ -620,6 +631,7 @@ main () {
   setup_toolchain
   configure_cross_file
   build_dependencies
+  prepare_vulkan
   build_gtk
   assemble_bundle
   pack_ipa

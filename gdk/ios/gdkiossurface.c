@@ -18,42 +18,138 @@
  */
 
 #include "config.h"
+#include "gdkconfig.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
+#ifdef GDK_RENDERING_VULKAN
+#import <Metal/Metal.h>
+#endif
 
 #include "gdkdebugprivate.h"
 #include "gdkframeclockidleprivate.h"
 
 #include "gdkiosdisplay-private.h"
+#include "gdkiosdrag-private.h"
 #include "gdkiosevents-private.h"
 #include "gdkiosinit-private.h"
 #include "gdkiossurface-private.h"
 
 G_DEFINE_TYPE (GdkIOSSurface, gdk_ios_surface, GDK_TYPE_SURFACE)
 
+#ifdef GDK_RENDERING_VULKAN
+/* UIView only hands out a Metal layer when +layerClass says so, and UIKit
+ * rejects replacing the layer of an existing view. */
+@interface GdkIOSMetalView : UIView
+@end
+
+@implementation GdkIOSMetalView
+
++ (Class)layerClass
+{
+  return [CAMetalLayer class];
+}
+
+@end
+#endif
+
+/* Every surface is a transparent container view with one subview per
+ * presentation path: a UIImageView for the Cairo context and, when a GPU
+ * context attaches, a Metal-backed view hosting a CAMetalLayer. */
 void
 _gdk_ios_surface_attach_layer (GdkIOSSurface *self)
 {
   if (self->layer != NULL)
     return;
 
-  /* Present every surface through a UIImageView rather than assigning a
-   * CGImage directly to CALayer.contents: the UIKit image view path is the
-   * one the iOS compositor reliably rasterizes. */
-  UIImageView *view = [[UIImageView alloc] initWithFrame:CGRectZero];
-  view.backgroundColor = [UIColor clearColor];
-  view.opaque = NO;
-  view.contentMode = UIViewContentModeScaleToFill;
-  view.layer.anchorPoint = CGPointMake (0, 0);
-  view.layer.contentsScale = self->scale;
+  UIView *container = [[UIView alloc] initWithFrame:CGRectZero];
+  container.backgroundColor = [UIColor clearColor];
+  container.opaque = NO;
+  container.layer.anchorPoint = CGPointMake (0, 0);
+  container.layer.contentsScale = self->scale;
 
-  self->image_view = (__bridge_retained gpointer) view;
-  self->layer = (__bridge_retained gpointer) view.layer;
+  UIImageView *image_view = [[UIImageView alloc] initWithFrame:container.bounds];
+  image_view.backgroundColor = [UIColor clearColor];
+  image_view.opaque = NO;
+  image_view.contentMode = UIViewContentModeScaleToFill;
+  image_view.autoresizingMask =
+      UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [container addSubview:image_view];
+
+  self->view = (__bridge_retained gpointer) container;
+  self->layer = (__bridge_retained gpointer) container.layer;
+  self->image_view = (__bridge_retained gpointer) image_view;
 
   UIView *root = (__bridge UIView *) _gdk_ios_shell_get_root_view ();
-  [root addSubview:view];
+  [root addSubview:container];
 }
+
+#ifdef GDK_RENDERING_VULKAN
+gpointer
+_gdk_ios_surface_get_metal_layer (GdkIOSSurface *self)
+{
+  UIView *container;
+
+  if (self->layer == NULL)
+    _gdk_ios_surface_attach_layer (self);
+
+  container = (__bridge UIView *) self->view;
+
+  if (self->metal_view == NULL)
+    {
+      GdkIOSMetalView *view = [[GdkIOSMetalView alloc] initWithFrame:container.bounds];
+      CAMetalLayer *layer = (CAMetalLayer *) view.layer;
+      id<MTLDevice> device = MTLCreateSystemDefaultDevice ();
+
+      view.backgroundColor = [UIColor blackColor];
+      view.opaque = YES;
+      view.autoresizingMask =
+          UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+
+      layer.contentsScale = self->scale;
+      layer.opaque = YES;
+      layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+      layer.framebufferOnly = YES;
+      if (device != nil)
+        layer.device = device;
+
+      [container insertSubview:view belowSubview:(__bridge UIView *) self->image_view];
+      self->metal_view = (__bridge_retained gpointer) view;
+
+      if (self->image_view != NULL)
+        {
+          UIImageView *image_view = (__bridge UIImageView *) self->image_view;
+          image_view.hidden = YES;
+        }
+    }
+
+  return (__bridge gpointer) ((__bridge UIView *) self->metal_view).layer;
+}
+
+void
+_gdk_ios_surface_update_metal_layer (GdkIOSSurface *self,
+                                     int width,
+                                     int height,
+                                     double scale)
+{
+  UIView *view;
+  CAMetalLayer *layer;
+
+  if (self->metal_view == NULL)
+    return;
+
+  view = (__bridge UIView *) self->metal_view;
+  layer = (CAMetalLayer *) view.layer;
+
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  view.frame = CGRectMake (0, 0, width, height);
+  layer.contentsScale = scale;
+  layer.drawableSize = CGSizeMake (MAX (width, 1) * scale,
+                                   MAX (height, 1) * scale);
+  [CATransaction commit];
+}
+#endif
 
 void
 _gdk_ios_surface_detach_layer (GdkIOSSurface *self)
@@ -61,12 +157,22 @@ _gdk_ios_surface_detach_layer (GdkIOSSurface *self)
   if (self->layer == NULL)
     return;
 
-  UIImageView *view = (__bridge_transfer UIImageView *) self->image_view;
+  UIView *container = (__bridge_transfer UIView *) self->view;
   CALayer *layer = (__bridge_transfer CALayer *) self->layer;
-  self->image_view = NULL;
+  UIImageView *image_view = self->image_view != NULL
+      ? (__bridge_transfer UIImageView *) self->image_view
+      : nil;
+  UIView *metal_view = self->metal_view != NULL
+      ? (__bridge_transfer UIView *) self->metal_view
+      : nil;
+  self->view = NULL;
   self->layer = NULL;
+  self->image_view = NULL;
+  self->metal_view = NULL;
 
-  [view removeFromSuperview];
+  [image_view removeFromSuperview];
+  [metal_view removeFromSuperview];
+  [container removeFromSuperview];
   (void) layer;
 }
 
@@ -86,19 +192,23 @@ _gdk_ios_surface_apply_frame (GdkIOSSurface *self,
   surface->width = width;
   surface->height = height;
 
-  if (self->image_view != NULL)
+  if (self->view != NULL)
     {
-      UIImageView *view = (__bridge UIImageView *) self->image_view;
+      UIView *container = (__bridge UIView *) self->view;
       CGRect frame = CGRectMake (x, y, width, height);
 
-      if (!CGRectEqualToRect (view.frame, frame))
+      if (!CGRectEqualToRect (container.frame, frame))
         {
           [CATransaction begin];
           [CATransaction setDisableActions:YES];
-          view.frame = frame;
+          container.frame = frame;
           [CATransaction commit];
         }
     }
+
+#ifdef GDK_RENDERING_VULKAN
+  _gdk_ios_surface_update_metal_layer (self, width, height, self->scale);
+#endif
 
   /* Only kick GTK when the geometry actually changed: compute_size runs
    * this on every layout pass and unconditionally requesting another
@@ -117,15 +227,15 @@ gdk_ios_surface_hide (GdkSurface *surface)
   GdkIOSSurface *self = GDK_IOS_SURFACE (surface);
   GdkIOSDisplay *display = GDK_IOS_DISPLAY (gdk_surface_get_display (surface));
 
-  if (GDK_IS_POPUP (self))
-    display->popups = g_list_remove (display->popups, self);
+  display->toplevels = g_list_remove (display->toplevels, self);
+  display->popups = g_list_remove (display->popups, self);
 
-  if (self->image_view != NULL)
+  if (self->layer != NULL)
     {
-      UIImageView *view = (__bridge UIImageView *) self->image_view;
+      CALayer *layer = (__bridge CALayer *) self->layer;
       [CATransaction begin];
       [CATransaction setDisableActions:YES];
-      view.hidden = YES;
+      layer.hidden = YES;
       [CATransaction commit];
     }
 
@@ -227,6 +337,18 @@ gdk_ios_surface_compute_size (GdkSurface *surface)
   return FALSE;
 }
 
+static GdkDrag *
+gdk_ios_surface_drag_begin (GdkSurface         *surface,
+                            GdkDevice          *device,
+                            GdkContentProvider *content,
+                            GdkDragAction       actions,
+                            double              dx,
+                            double              dy)
+{
+  return _gdk_ios_surface_drag_begin (surface, device, content,
+                                      actions, dx, dy);
+}
+
 static void
 gdk_ios_surface_constructed (GObject *object)
 {
@@ -269,6 +391,7 @@ gdk_ios_surface_class_init (GdkIOSSurfaceClass *klass)
   surface_class->destroy = gdk_ios_surface_destroy;
   surface_class->get_scale = gdk_ios_surface_get_scale;
   surface_class->compute_size = gdk_ios_surface_compute_size;
+  surface_class->drag_begin = gdk_ios_surface_drag_begin;
 }
 
 static void

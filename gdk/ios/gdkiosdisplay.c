@@ -18,15 +18,20 @@
  */
 
 #include "config.h"
+#include "gdkconfig.h"
 
 #include "gdkdebugprivate.h"
 
 #include "gdkioscairocontext-private.h"
+#include "gdkiosclipboard-private.h"
 #include "gdkiosdevice-private.h"
 #include "gdkiosdisplay-private.h"
 #include "gdkiosinit-private.h"
 #include "gdkioskeymap-private.h"
 #include "gdkiossurface-private.h"
+#ifdef GDK_RENDERING_VULKAN
+#include "gdkiosvulkancontext-private.h"
+#endif
 
 static GdkIOSDisplay *the_display;
 
@@ -260,6 +265,10 @@ gdk_ios_display_class_init (GdkIOSDisplayClass *klass)
   display_class->toplevel_type = GDK_TYPE_IOS_TOPLEVEL;
   display_class->popup_type = GDK_TYPE_IOS_POPUP;
   display_class->cairo_context_type = GDK_TYPE_IOS_CAIRO_CONTEXT;
+#ifdef GDK_RENDERING_VULKAN
+  display_class->vk_context_type = GDK_TYPE_IOS_VULKAN_CONTEXT;
+  display_class->vk_extension_name = VK_EXT_METAL_SURFACE_EXTENSION_NAME;
+#endif
 
   display_class->get_name = gdk_ios_display_get_name;
   display_class->beep = gdk_ios_display_beep;
@@ -272,7 +281,6 @@ gdk_ios_display_class_init (GdkIOSDisplayClass *klass)
   display_class->get_default_seat = gdk_ios_display_get_default_seat;
   display_class->get_monitors = gdk_ios_display_get_monitors;
   display_class->get_setting = gdk_ios_display_get_setting;
-  /* No GL/Vulkan context: GSK uses the cairo renderer on iOS. */
 }
 
 static void
@@ -324,6 +332,12 @@ _gdk_ios_display_open (const char *display_name)
   self->core_pointer = gdk_seat_get_pointer (self->seat);
   self->core_keyboard = gdk_seat_get_keyboard (self->seat);
   gdk_display_add_seat (GDK_DISPLAY (self), self->seat);
+
+  GDK_DISPLAY (self)->clipboard = _gdk_ios_clipboard_new (GDK_DISPLAY (self));
+
+  /* On iOS the Vulkan path is backed by MoltenVK over Metal, so prefer it
+   * over the software renderers whenever a GPU device is available. */
+  gdk_display_set_prefer_vulkan (GDK_DISPLAY (self), TRUE);
 
   g_signal_emit_by_name (self, "opened");
 

@@ -29,8 +29,10 @@ struct _GdkIOSSurface
 {
   GdkSurface parent_instance;
 
-  gpointer layer;      /* CALayer* of image_view, owned (__bridge_retained) */
-  gpointer image_view; /* UIImageView*, owned (__bridge_retained) */
+  gpointer layer;      /* CALayer* of the container view, owned (__bridge_retained) */
+  gpointer view;       /* container UIView*, owned (__bridge_retained) */
+  gpointer image_view; /* UIImageView* used by the Cairo context, owned */
+  gpointer metal_view; /* Metal-backed UIView created lazily, owned */
   double scale;
 };
 
@@ -46,5 +48,13 @@ void _gdk_ios_surface_apply_frame (GdkIOSSurface *self,
                                    int y,
                                    int width,
                                    int height);
+
+#ifdef GDK_RENDERING_VULKAN
+gpointer _gdk_ios_surface_get_metal_layer (GdkIOSSurface *self);
+void _gdk_ios_surface_update_metal_layer (GdkIOSSurface *self,
+                                          int width,
+                                          int height,
+                                          double scale);
+#endif
 
 G_END_DECLS

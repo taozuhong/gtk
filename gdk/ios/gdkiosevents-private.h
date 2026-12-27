@@ -40,6 +40,7 @@ void _gdk_ios_events_deliver_scroll (double dx,
                                      gboolean is_stop,
                                      gboolean zoom);
 void _gdk_ios_events_deliver_key (GdkEventType type,
+                                  guint keycode,
                                   guint keyval,
                                   GdkModifierType state);
 
