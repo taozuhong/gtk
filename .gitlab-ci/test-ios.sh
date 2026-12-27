@@ -145,6 +145,12 @@ export X86SIM_CACHE="${X86SIM_CACHE:-$BUILD_DIR/x86sim/cache}"
 
 [ -f "$IPA_PATH" ] || die "IPA not found: $IPA_PATH (run .gitlab-ci/ios-build.sh first)"
 
+# Text rendering needs fontconfig to find at least one font inside the bundle.
+ipa_entries="$(unzip -Z1 "$IPA_PATH")"
+font_count="$(grep -Eic '^Payload/[^/]+\.app/fonts/[^/]+\.(ttf|ttc|otf|otc)$' <<< "$ipa_entries" || true)"
+[ "$font_count" -gt 0 ] || die "IPA has no bundled fonts (text would render blank): $IPA_PATH"
+echo "Bundled fonts: $font_count" >> "$report_file"
+
 log "Checking host requirements"
 "$X86SIM" aot setup check | tee "$RESULT_DIR/setup-check.log"
 

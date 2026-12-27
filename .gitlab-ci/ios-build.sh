@@ -22,6 +22,7 @@
 #   GITCODE_TOKEN          token for the GitCode Xcode.xip mirror
 #   GTK_IOS_DEPS_MIRROR    GNOME source mirror
 #   GTK_IOS_GH_MIRROR      GitHub release proxy mirror
+#   GTK_IOS_FONTS_DIR      extra font directory bundled into the app
 #   GTK_IOS_SKIP_DEPS      set to 1 to reuse an already built dependency prefix
 #   GTK_IOS_SKIP_GTK       set to 1 to reuse an already installed GTK prefix
 #   GTK_IOS_VERIFY_ONLY    set to 1 to only run bundle consistency checks
@@ -353,27 +354,32 @@ build_gtk () {
   [ -z "$gtk_version" ] && gtk_version="4.0.0"
 
   log "Configuring GTK $gtk_version for iOS (version $IOS_MIN_VERSION)"
-  meson setup "$GTK_BUILD_DIR" "$ROOT_DIR" \
-    --cross-file "$CROSS_FILE" \
-    --prefix "$PREFIX" \
-    --libdir lib \
-    --buildtype release \
-    -Dios-backend=true \
-    -Dx11-backend=false \
-    -Dwayland-backend=false \
-    -Dmacos-backend=false \
-    -Dbroadway-backend=false \
-    -Dintrospection=disabled \
-    -Dman-pages=false \
-    -Ddocumentation=false \
-    -Dbuild-demos=true \
-    -Dbuild-testsuite=false \
-    -Dbuild-examples=false \
-    -Dbuild-tests=false \
-    -Ddefault_library=shared \
-    -Dsysprof=disabled \
-    -Dmedia-gstreamer=disabled \
-    -Dvulkan=disabled
+  local setup_args=(--prefix "$PREFIX"
+    --libdir lib
+    --buildtype release
+    -Dios-backend=true
+    -Dx11-backend=false
+    -Dwayland-backend=false
+    -Dmacos-backend=false
+    -Dbroadway-backend=false
+    -Dintrospection=disabled
+    -Dman-pages=false
+    -Ddocumentation=false
+    -Dbuild-demos=true
+    -Dbuild-testsuite=false
+    -Dbuild-examples=false
+    -Dbuild-tests=false
+    -Ddefault_library=shared
+    -Dsysprof=disabled
+    -Dmedia-gstreamer=disabled
+    -Dvulkan=disabled)
+  if [ -d "$GTK_BUILD_DIR" ]; then
+    meson setup --reconfigure "$GTK_BUILD_DIR" "$ROOT_DIR" \
+      --cross-file "$CROSS_FILE" "${setup_args[@]}"
+  else
+    meson setup "$GTK_BUILD_DIR" "$ROOT_DIR" \
+      --cross-file "$CROSS_FILE" "${setup_args[@]}"
+  fi
 
   meson compile -C "$GTK_BUILD_DIR"
   meson install -C "$GTK_BUILD_DIR" --no-rebuild
@@ -476,10 +482,12 @@ collect_resources () {
   # runtime because the bundle path is not known at build time.
   cp "$AUX_DIR/fonts.conf" "$APP_PROJECT/etc/fonts/fonts.conf"
 
-  # Bundled fonts for fontconfig; iOS system fonts are added dynamically.
-  if [ -d "$PREFIX/share/fonts" ]; then
-    cp -a "$PREFIX/share/fonts"/. "$APP_PROJECT/fonts/"
-  fi
+  # Bundled fonts for fontconfig; iOS system fonts are added dynamically,
+  # but the simulator runtime does not expose them to the app, so ship a
+  # complete font set inside the bundle.
+  local fonts_src="$BUILD_DIR/fonts"
+  bash "$AUX_DIR/prepare-fonts.sh" "$fonts_src" "$BUILD_DIR/fonts-cache"
+  cp -a "$fonts_src"/. "$APP_PROJECT/fonts/"
 
   cp "$AUX_DIR/AppIcon.png" "$APP_PROJECT/AppIcon.png"
 }
@@ -562,6 +570,12 @@ verify_bundle () {
   locale_count="$(find "$APP_PROJECT/share/locale" -name 'gtk40.mo' | wc -l)"
   log "Bundled gtk40.mo translations: $locale_count"
   [ "$locale_count" -gt 0 ] || die "No gtk40.mo translations bundled"
+
+  local font_count
+  font_count="$(find "$APP_PROJECT/fonts" -maxdepth 1 -type f \
+    \( -name '*.ttf' -o -name '*.ttc' -o -name '*.otf' -o -name '*.otc' \) | wc -l)"
+  log "Bundled font files: $font_count"
+  [ "$font_count" -gt 0 ] || die "No fonts bundled in app resources"
 
   if [ -d "$APP_PROJECT/share/glib-2.0/schemas" ]; then
     [ -f "$APP_PROJECT/share/glib-2.0/schemas/gschemas.compiled" ] \

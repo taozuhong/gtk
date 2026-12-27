@@ -93,6 +93,16 @@ _gdk_ios_init_bootstrap_environment (void)
                                         "  <dir>/System/Library/Fonts/Supplemental</dir>\n"
                                         "  <dir>%@</dir>\n"
                                         "  <cachedir>%@</cachedir>\n"
+                                        "  <alias><family>sans-serif</family><prefer>"
+                                        "<family>DejaVu Sans</family>"
+                                        "<family>WenQuanYi Micro Hei</family>"
+                                        "</prefer></alias>\n"
+                                        "  <alias><family>serif</family><prefer>"
+                                        "<family>DejaVu Serif</family>"
+                                        "</prefer></alias>\n"
+                                        "  <alias><family>monospace</family><prefer>"
+                                        "<family>DejaVu Sans Mono</family>"
+                                        "</prefer></alias>\n"
                                         "</fontconfig>\n",
                                        fonts, fontcache];
       [config writeToFile:fonts_conf
