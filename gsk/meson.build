@@ -204,6 +204,11 @@ if have_vulkan
     'gpu/gskvulkanpipeline.c',
     'gpu/gskvulkanycbcr.c',
   ])
+  if ios_enabled
+    gsk_private_sources += files([
+      'gpu/gskmetalrenderer.c',
+    ])
+  endif
 endif # have_vulkan
 
 subdir('gpu/shaders')

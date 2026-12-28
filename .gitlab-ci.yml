@@ -27,6 +27,7 @@ stages:
   - analysis
   - docs
   - android
+  - ios
   - flatpak
   - publish
   - deploy
@@ -191,6 +192,57 @@ container:android:
     - .container.android
     - .fdo.container-build@debian@x86_64
   stage: prepare
+
+# The iOS jobs cross-compile the demo app on Linux with xtool and verify it in
+# the iOS simulator through x86Sim. See .gitlab-ci/README.md for the runner
+# requirements and the CI variables used to fetch Xcode.xip.
+.container.ios:
+  variables:
+    BASE_TAG: '2026-12-08.0'
+    FDO_DISTRIBUTION_VERSION: sid
+    FDO_DISTRIBUTION_TAG: "x86_64-${BASE_TAG}"
+    FDO_DISTRIBUTION_PACKAGES:
+      build-essential
+      bzip2
+      ca-certificates
+      curl
+      dpkg
+      file
+      gettext
+      git
+      libcurl4-openssl-dev
+      libedit2
+      libfuse2t64
+      libglib2.0-bin
+      libsqlite3-0
+      libxml2-dev
+      meson
+      ninja-build
+      pkg-config
+      python3
+      tzdata
+      unzip
+      xz-utils
+      zip
+      zlib1g-dev
+      zstd
+    FDO_DISTRIBUTION_EXEC: |
+      apt-get -y clean
+    LANG: "C.UTF-8"
+
+.distribution.ios:
+  extends:
+    - .fdo.distribution-image@debian
+    - .container.ios
+
+container:ios:
+  extends:
+    - .container.ios
+    - .fdo.container-build@debian@x86_64
+  stage: prepare
+  retry:
+    max: 2
+    exit_codes: 137
 
 style-check-diff:
   extends:
@@ -591,6 +643,75 @@ android-signer:
       fi
   script:
     - find apks/ -type f -name '*.apk' -exec sh -c '${ANDROID_HOME}/build-tools/${ANDROID_SDKVER}/apksigner sign --ks "${ANDROID_KEYSTORE_LOCATION}" --ks-pass "env:ANDROID_KEYSTORE_KEY" --in "$0" --out `echo "$0" | sed s/unsigned/${ANDROID_APK_SUFFIX}/g`' {} \; -delete
+
+.ios-defaults:
+  extends:
+    - .distribution.ios
+  stage: ios
+  needs: ['container:ios']
+  variables:
+    GTK_IOS_BUILD_DIR: "${CI_PROJECT_DIR}/_ios_build"
+    GTK_IOS_IPA: "${CI_PROJECT_DIR}/_ios_build/Gtk4Demo.ipa"
+    GTK_IOS_TEST_RESULT_DIR: "${CI_PROJECT_DIR}/ios-test-results"
+    GTK_IOS_GH_MIRROR: "https://gh-proxy.com/https://github.com"
+    # Xcode_27.1.xip from the GitCode mirror configured via GITCODE_TOKEN
+    XCODE_XIP_SHA256: "038ad29cc2cd87e7762aac596833943000fd3d5fb64be530e2ecdbe5449cd660"
+    # Run the x86Sim AppImage without requiring /dev/fuse in the container
+    APPIMAGE_EXTRACT_AND_RUN: "1"
+  rules:
+    # Treat iOS bundles like the Android ones: build automatically on main or
+    # when marge-bot is checking the changeset, otherwise stay manual.
+    - if: $CI_COMMIT_BRANCH == "main" || $GITLAB_USER_LOGIN == "marge-bot" || $CI_MERGE_REQUEST_ASSIGNEES == "marge-bot"
+    - if: $CI_COMMIT_BRANCH != "main" && $GITLAB_USER_LOGIN != "marge-bot" && $CI_MERGE_REQUEST_ASSIGNEES != "marge-bot"
+      when: "manual"
+      allow_failure: true
+
+ios:build:
+  extends: '.ios-defaults'
+  script:
+    - .gitlab-ci/ios-build.sh
+  artifacts:
+    when: always
+    expire_in: 1 day
+    paths:
+      - "${CI_PROJECT_DIR}/_ios_build/Gtk4Demo.ipa"
+      - "${CI_PROJECT_DIR}/_ios_build/gtk-build/meson-logs/meson-log.txt"
+
+# Verification template; additional GSK backends can be tested by adding jobs
+# that extend it and override GSK_RENDERER.
+.ios-test:
+  extends: '.ios-defaults'
+  needs:
+    - job: 'container:ios'
+    - job: 'ios:build'
+      artifacts: true
+  script:
+    - .gitlab-ci/test-ios.sh
+  artifacts:
+    when: always
+    expire_in: 1 day
+    paths:
+      - "${CI_PROJECT_DIR}/ios-test-results/"
+    exclude:
+      - "${CI_PROJECT_DIR}/ios-test-results/*.AppImage"
+      - "${CI_PROJECT_DIR}/ios-test-results/SHA256SUMS"
+    reports:
+      junit: "${CI_PROJECT_DIR}/ios-test-results/ios-verify-*.junit.xml"
+
+ios:test:cairo:
+  extends: '.ios-test'
+  variables:
+    GSK_RENDERER: "cairo"
+
+ios:test:vulkan:
+  extends: '.ios-test'
+  variables:
+    GSK_RENDERER: "vulkan"
+
+ios:test:metal:
+  extends: '.ios-test'
+  variables:
+    GSK_RENDERER: "metal"
 
 .flatpak-defaults:
   image: "quay.io/gnome_infrastructure/gnome-runtime-images:gnome-master"

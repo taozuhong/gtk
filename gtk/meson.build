@@ -996,6 +996,12 @@ if macos_enabled
   gtk_deps += [dependency('appleframeworks', modules: gtk_macos_frameworks)]
 endif
 
+if ios_enabled
+  gtk_sources += files(['gtkios.c'])
+  gtk_cargs += ['-xobjective-c']
+  gtk_deps += [dependency('appleframeworks', modules: ['Foundation'])]
+endif
+
 gtk_deps += cloudproviders_dep
 
 if os_unix

@@ -119,6 +119,7 @@ broadway_enabled = get_option('broadway-backend')
 macos_enabled    = get_option('macos-backend')
 win32_enabled    = get_option('win32-backend')
 android_enabled  = get_option('android-backend')
+ios_enabled      = get_option('ios-backend')
 vulkan_enabled   = get_option('vulkan')
 
 os_unix   = false
@@ -126,6 +127,7 @@ os_linux  = false
 os_win32  = false
 os_darwin = false
 os_android = false
+os_ios    = false
 
 cc = meson.get_compiler('c')
 
@@ -151,16 +153,25 @@ elif host_machine.system() == 'windows'
   os_win32 = true
 elif host_machine.system() == 'android'
   os_android = true
+elif host_machine.system() == 'ios'
+  os_ios = true
 elif host_machine.system() == 'linux'
   os_linux = true
 endif
 os_unix = not os_win32
 
-if os_darwin
+if os_darwin or os_ios
   wayland_enabled = false
   x11_enabled = false
 else
   macos_enabled = false
+endif
+
+if os_ios
+  macos_enabled = false
+  ios_enabled = true
+else
+  ios_enabled = false
 endif
 
 if os_win32
@@ -989,7 +1000,7 @@ gsk_packages = [ 'graphene-gobject-1.0 @0@'.format(graphene_req) ]
 gtk_packages = [ 'gio-2.0 @0@'.format(glib_req) ]
 
 enabled_backends = []
-foreach backend: [ 'android', 'broadway', 'macos', 'wayland', 'win32', 'x11', ]
+foreach backend: [ 'android', 'broadway', 'ios', 'macos', 'wayland', 'win32', 'x11', ]
   if get_variable('@0@_enabled'.format(backend))
     enabled_backends += backend
   endif

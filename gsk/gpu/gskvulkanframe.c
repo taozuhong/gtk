@@ -326,13 +326,15 @@ gsk_vulkan_frame_submit (GskGpuFrame       *frame,
                                       });
 
   if (vertex_buffer)
-    vkCmdBindVertexBuffers (priv->vk_command_buffer,
-                            0,
-                            1,
-                            (VkBuffer[1]) {
-                                gsk_vulkan_buffer_get_vk_buffer (GSK_VULKAN_BUFFER (vertex_buffer))
-                            },
-                            (VkDeviceSize[1]) { 0 });
+    {
+      state.vk_vertex_buffer = gsk_vulkan_buffer_get_vk_buffer (GSK_VULKAN_BUFFER (vertex_buffer));
+      state.vk_vertex_buffer_offset = 0;
+      vkCmdBindVertexBuffers (priv->vk_command_buffer,
+                              0,
+                              1,
+                              &state.vk_vertex_buffer,
+                              &state.vk_vertex_buffer_offset);
+    }
 
   gsk_semaphores_init (&semaphores.wait_semaphores);
   gsk_semaphore_values_init (&semaphores.wait_semaphore_values);

@@ -1031,15 +1031,12 @@ gdk_display_prepare_vulkan (GdkDisplay  *self,
  * Returns: (transfer full): the newly created `GdkVulkanContext`, or
  *   %NULL on error
  */
-GdkVulkanContext *
-gdk_display_create_vulkan_context (GdkDisplay  *self,
-                                   GdkSurface  *surface,
-                                   GError     **error)
+static GdkVulkanContext *
+gdk_display_create_vulkan_context_for_type (GdkDisplay  *self,
+                                            GdkSurface  *surface,
+                                            GType        context_type,
+                                            GError     **error)
 {
-  g_return_val_if_fail (GDK_IS_DISPLAY (self), NULL);
-  g_return_val_if_fail (surface == NULL || GDK_IS_SURFACE (surface), NULL);
-  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
-
   if (!gdk_has_feature (GDK_FEATURE_VULKAN))
     {
       g_set_error_literal (error, GDK_VULKAN_ERROR, GDK_VULKAN_ERROR_NOT_AVAILABLE,
@@ -1051,21 +1048,57 @@ gdk_display_create_vulkan_context (GdkDisplay  *self,
     {
       g_set_error (error, GDK_VULKAN_ERROR, GDK_VULKAN_ERROR_UNSUPPORTED,
                    "The %s backend has no Vulkan support.", G_OBJECT_TYPE_NAME (self));
-      return FALSE;
+      return NULL;
+    }
+
+  if (context_type == G_TYPE_INVALID)
+    context_type = GDK_DISPLAY_GET_CLASS (self)->vk_context_type;
+
+  if (!g_type_is_a (context_type, GDK_TYPE_VULKAN_CONTEXT))
+    {
+      g_set_error (error, GDK_VULKAN_ERROR, GDK_VULKAN_ERROR_UNSUPPORTED,
+                   "Invalid Vulkan context type %s", g_type_name (context_type));
+      return NULL;
     }
 
   if (surface)
     {
-      return g_object_new (GDK_DISPLAY_GET_CLASS (self)->vk_context_type,
+      return g_object_new (context_type,
                            "surface", surface,
                            NULL);
     }
   else
     {
-      return g_object_new (GDK_DISPLAY_GET_CLASS (self)->vk_context_type,
+      return g_object_new (context_type,
                            "display", self,
                            NULL);
     }
+}
+
+GdkVulkanContext *
+gdk_display_create_vulkan_context (GdkDisplay  *self,
+                                   GdkSurface  *surface,
+                                   GError     **error)
+{
+  g_return_val_if_fail (GDK_IS_DISPLAY (self), NULL);
+  g_return_val_if_fail (surface == NULL || GDK_IS_SURFACE (surface), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
+
+  return gdk_display_create_vulkan_context_for_type (self, surface, G_TYPE_INVALID, error);
+}
+
+GdkVulkanContext *
+gdk_display_create_vulkan_context_with_type (GdkDisplay  *self,
+                                             GdkSurface  *surface,
+                                             GType        context_type,
+                                             GError     **error)
+{
+  g_return_val_if_fail (GDK_IS_DISPLAY (self), NULL);
+  g_return_val_if_fail (surface == NULL || GDK_IS_SURFACE (surface), NULL);
+  g_return_val_if_fail (g_type_is_a (context_type, GDK_TYPE_VULKAN_CONTEXT), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
+
+  return gdk_display_create_vulkan_context_for_type (self, surface, context_type, error);
 }
 
 gboolean

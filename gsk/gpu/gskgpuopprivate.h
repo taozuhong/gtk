@@ -44,6 +44,10 @@ struct _GskVulkanCommandState
   VkFormat vk_format;
   VkCommandBuffer vk_command_buffer;
   VkDescriptorSet vk_globals_descriptor_set;
+  VkBuffer vk_vertex_buffer;
+  VkDeviceSize vk_vertex_buffer_offset;
+  VkRect2D vk_scissor;
+  gboolean vk_scissor_valid;
   GskGpuBlend blend;
 
   GskVulkanSemaphores *semaphores;

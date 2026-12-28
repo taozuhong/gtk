@@ -197,9 +197,23 @@ gtk4_demo = executable('gtk4-demo',
   include_directories: confinc,
   win_subsystem: 'windows',
   link_args: extra_demo_ldflags,
-  install: true,
+  install: not ios_enabled,
+  build_by_default: not ios_enabled,
   kwargs: demo_kwargs
 )
+
+if ios_enabled
+  # The iOS launcher built by xtool owns main() and calls gtk4_demo_main()
+  # after the UIKit shell is ready.
+  shared_library('gtk4-demo',
+    sources: [demos, demos_h, extra_demo_sources, gtkdemo_resources],
+    c_args: demo_cflags + ['-DGTK4_DEMO_LIBRARY=1'],
+    dependencies: gtkdemo_deps,
+    include_directories: confinc,
+    install: true,
+    install_dir: gtk_libdir,
+  )
+endif
 
 executable('gtk4-demo-application',
   sources: ['application.c', gtkdemo_resources],
@@ -208,7 +222,8 @@ executable('gtk4-demo-application',
   include_directories: confinc,
   win_subsystem: 'windows',
   link_args: extra_demo_ldflags,
-  install: true,
+  install: not ios_enabled,
+  build_by_default: not ios_enabled,
 )
 
 # icons
