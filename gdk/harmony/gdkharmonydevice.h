@@ -34,7 +34,7 @@ typedef struct _GdkHarmonyDeviceClass GdkHarmonyDeviceClass;
 #define GDK_HARMONY_DEVICE(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_DEVICE, GdkHarmonyDevice))
 #define GDK_IS_HARMONY_DEVICE(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_DEVICE))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_device_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkHarmonyDevice, g_object_unref)

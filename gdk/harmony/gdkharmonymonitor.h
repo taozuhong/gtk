@@ -34,7 +34,7 @@ typedef struct _GdkHarmonyMonitorClass GdkHarmonyMonitorClass;
 #define GDK_HARMONY_MONITOR(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_MONITOR, GdkHarmonyMonitor))
 #define GDK_IS_HARMONY_MONITOR(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_MONITOR))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_monitor_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkHarmonyMonitor, g_object_unref)

@@ -37,12 +37,12 @@ G_BEGIN_DECLS
  */
 typedef void (*GdkHarmonyMainFunc) (gpointer user_data);
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_init         (void);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_main         (GdkHarmonyMainFunc main_func,
                                gpointer           user_data);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_quit         (void);
 
 G_END_DECLS

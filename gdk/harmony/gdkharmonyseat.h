@@ -34,7 +34,7 @@ typedef struct _GdkHarmonySeatClass GdkHarmonySeatClass;
 #define GDK_HARMONY_SEAT(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_SEAT, GdkHarmonySeat))
 #define GDK_IS_HARMONY_SEAT(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_SEAT))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_seat_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkHarmonySeat, g_object_unref)

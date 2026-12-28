@@ -34,7 +34,7 @@ typedef struct _GdkHarmonyDisplayClass GdkHarmonyDisplayClass;
 #define GDK_HARMONY_DISPLAY(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_DISPLAY, GdkHarmonyDisplay))
 #define GDK_IS_HARMONY_DISPLAY(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_DISPLAY))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_display_get_type (void);
 
 /**
@@ -73,44 +73,44 @@ typedef enum
   GDK_HARMONY_POINTER_BUTTON_RELEASE
 } GdkHarmonyPointerPhase;
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_set_native_window (GdkHarmonyDisplay *display,
                                             gpointer           native_window);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_notify_resize     (GdkHarmonyDisplay *display,
                                             int                width,
                                             int                height,
                                             double             scale);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_inject_touch      (GdkHarmonyDisplay    *display,
                                             GdkHarmonyTouchPhase  phase,
                                             int                   sequence_id,
                                             double                x,
                                             double                y,
                                             guint32               time_ms);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_inject_pointer    (GdkHarmonyDisplay      *display,
                                             GdkHarmonyPointerPhase  phase,
                                             guint                   button,
                                             double                  x,
                                             double                  y,
                                             guint32                 time_ms);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_inject_scroll     (GdkHarmonyDisplay  *display,
                                             double              dx,
                                             double              dy,
                                             double              x,
                                             double              y,
                                             guint32             time_ms);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_inject_key        (GdkHarmonyDisplay *display,
                                             gboolean           press,
                                             guint              keycode,
                                             guint32            time_ms);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 void gdk_harmony_display_set_clipboard_text (GdkHarmonyDisplay *display,
                                              const char        *text);
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 char *gdk_harmony_display_get_clipboard_text (GdkHarmonyDisplay *display);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkHarmonyDisplay, g_object_unref)

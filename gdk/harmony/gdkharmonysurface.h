@@ -34,7 +34,7 @@ typedef struct _GdkHarmonySurfaceClass GdkHarmonySurfaceClass;
 #define GDK_HARMONY_SURFACE(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_SURFACE, GdkHarmonySurface))
 #define GDK_IS_HARMONY_SURFACE(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_SURFACE))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_surface_get_type (void);
 
 typedef struct _GdkHarmonyToplevel GdkHarmonyToplevel;
@@ -44,7 +44,7 @@ typedef struct _GdkHarmonyToplevelClass GdkHarmonyToplevelClass;
 #define GDK_HARMONY_TOPLEVEL(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_TOPLEVEL, GdkHarmonyToplevel))
 #define GDK_IS_HARMONY_TOPLEVEL(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_TOPLEVEL))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_toplevel_get_type (void);
 
 typedef struct _GdkHarmonyPopup GdkHarmonyPopup;
@@ -54,7 +54,7 @@ typedef struct _GdkHarmonyPopupClass GdkHarmonyPopupClass;
 #define GDK_HARMONY_POPUP(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_HARMONY_POPUP, GdkHarmonyPopup))
 #define GDK_IS_HARMONY_POPUP(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_HARMONY_POPUP))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_harmony_popup_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkHarmonySurface, g_object_unref)
