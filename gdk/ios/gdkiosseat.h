@@ -34,7 +34,7 @@ typedef struct _GdkIOSSeatClass GdkIOSSeatClass;
 #define GDK_IOS_SEAT(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_SEAT, GdkIOSSeat))
 #define GDK_IS_IOS_SEAT(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_SEAT))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_seat_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkIOSSeat, g_object_unref)

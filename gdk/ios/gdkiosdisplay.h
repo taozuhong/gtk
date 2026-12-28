@@ -34,7 +34,7 @@ typedef struct _GdkIOSDisplayClass GdkIOSDisplayClass;
 #define GDK_IOS_DISPLAY(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_DISPLAY, GdkIOSDisplay))
 #define GDK_IS_IOS_DISPLAY(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_DISPLAY))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_display_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkIOSDisplay, g_object_unref)

@@ -34,7 +34,7 @@ typedef struct _GdkIOSSurfaceClass GdkIOSSurfaceClass;
 #define GDK_IOS_SURFACE(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_SURFACE, GdkIOSSurface))
 #define GDK_IS_IOS_SURFACE(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_SURFACE))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_surface_get_type (void);
 
 typedef struct _GdkIOSToplevel GdkIOSToplevel;
@@ -44,7 +44,7 @@ typedef struct _GdkIOSToplevelClass GdkIOSToplevelClass;
 #define GDK_IOS_TOPLEVEL(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_TOPLEVEL, GdkIOSToplevel))
 #define GDK_IS_IOS_TOPLEVEL(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_TOPLEVEL))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_toplevel_get_type (void);
 
 typedef struct _GdkIOSPopup GdkIOSPopup;
@@ -54,7 +54,7 @@ typedef struct _GdkIOSPopupClass GdkIOSPopupClass;
 #define GDK_IOS_POPUP(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_POPUP, GdkIOSPopup))
 #define GDK_IS_IOS_POPUP(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_POPUP))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_popup_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkIOSSurface, g_object_unref)

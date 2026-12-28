@@ -36,13 +36,13 @@ G_BEGIN_DECLS
  */
 typedef void (*GdkIOSMainFunc) (gpointer user_data);
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 int gdk_ios_main (int argc,
                   char **argv,
                   GdkIOSMainFunc main_func,
                   gpointer user_data);
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 int gdk_ios_application_run (GApplication *app);
 
 G_END_DECLS

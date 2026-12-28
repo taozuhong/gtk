@@ -34,7 +34,7 @@ typedef struct _GdkIOSDeviceClass GdkIOSDeviceClass;
 #define GDK_IOS_DEVICE(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_DEVICE, GdkIOSDevice))
 #define GDK_IS_IOS_DEVICE(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_DEVICE))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_device_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkIOSDevice, g_object_unref)

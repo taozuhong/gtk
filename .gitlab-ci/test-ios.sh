@@ -274,8 +274,10 @@ timeout "$((RUN_SECONDS + 45))" \
 launch_status=$?
 set -e
 
-# Give the app a moment to settle before collecting state and logs.
-"$X86SIM" --phone "$X86SIM_DEVICE" wait still 5 >/dev/null 2>&1 || true
+# Give the app a moment to finish drawing before collecting state and logs.
+# The first frame can appear before delayed glyph, icon and texture uploads
+# complete, so wait for the framebuffer to stand still before screenshotting.
+"$X86SIM" --phone "$X86SIM_DEVICE" wait still 10 >/dev/null 2>&1 || true
 "$X86SIM" --phone "$X86SIM_DEVICE" app-state "$BUNDLE_ID" > "$state_log" 2>&1 || true
 "$X86SIM" --phone "$X86SIM_DEVICE" logs "$BUNDLE_ID" > "$device_log" 2>&1 || true
 "$X86SIM" --phone "$X86SIM_DEVICE" screenshot "$screenshot" > "$RESULT_DIR/screenshot-$GSK_RENDERER.log" 2>&1 || true

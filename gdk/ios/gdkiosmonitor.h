@@ -34,7 +34,7 @@ typedef struct _GdkIOSMonitorClass GdkIOSMonitorClass;
 #define GDK_IOS_MONITOR(object) (G_TYPE_CHECK_INSTANCE_CAST ((object), GDK_TYPE_IOS_MONITOR, GdkIOSMonitor))
 #define GDK_IS_IOS_MONITOR(object) (G_TYPE_CHECK_INSTANCE_TYPE ((object), GDK_TYPE_IOS_MONITOR))
 
-GDK_AVAILABLE_IN_4_26
+GDK_AVAILABLE_IN_ALL
 GType gdk_ios_monitor_get_type (void);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (GdkIOSMonitor, g_object_unref)
