@@ -11,6 +11,7 @@ gdk_harmony_sources = files([
   'gdkharmonypopup.c',
   'gdkharmonycairocontext.c',
   'gdkharmonyglcontext.c',
+  'gdkharmonyvulkancontext.c',
   'gdkharmonyevents.c',
   'gdkharmonyclipboard.c',
   'gdkharmonydnd.c',

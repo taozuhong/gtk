@@ -23,6 +23,7 @@
 #include "gdkeventsprivate.h"
 
 #include "gdkharmonyclipboard-private.h"
+#include "gdkharmonydnd-private.h"
 #include "gdkharmonydisplay.h"
 #include "gdkharmonymonitor-private.h"
 #include "gdkharmonyseat-private.h"
@@ -46,6 +47,7 @@ struct _GdkHarmonyDisplay
 
   GList *toplevels; /* GdkHarmonySurface, most recent first */
   GList *popups;    /* GdkHarmonySurface, most recent first */
+  GdkHarmonyDrag *drag;
 
   guint32 next_serial;
 

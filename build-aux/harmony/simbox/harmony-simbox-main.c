@@ -21,12 +21,17 @@
 #include "native_window/external_window.h"
 
 extern int gtk4_demo_main (int argc, char **argv);
+extern unsigned int harmony_simbox_window_get_frame_count (OHNativeWindow *window);
 
 typedef struct
 {
   OHNativeWindow *window;
   char *screenshot;
   guint timeout_id;
+  int delay_ms;
+  unsigned int last_frame;
+  int stable_checks;
+  int debug_checks;
 } SimboxState;
 
 static gboolean
@@ -78,6 +83,38 @@ simbox_screenshot_cb (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
+static gint64 simbox_start_time;
+
+static gboolean
+simbox_wait_cb (gpointer data)
+{
+  SimboxState *state = data;
+  unsigned int frames = harmony_simbox_window_get_frame_count (state->window);
+  gint64 elapsed = (g_get_monotonic_time () - simbox_start_time) / 1000;
+
+  if (g_getenv ("SIMBOX_DEBUG") != NULL && (++state->debug_checks % 8) == 0)
+    g_printerr ("SIMBOX_WAIT elapsed=%" G_GINT64_FORMAT " frames=%u\n",
+                elapsed, frames);
+  /* Software renderers can take several seconds for the first complete
+   * frame, and a static UI only presents once. Wait until at least one frame
+   * has been presented and the frame queue has been idle for a while before
+   * capturing, so the screenshot never shows a partially rendered UI. */
+  if (frames != state->last_frame)
+    {
+      state->last_frame = frames;
+      state->stable_checks = 0;
+    }
+  else if (frames >= 1)
+    state->stable_checks++;
+
+  if (elapsed < state->delay_ms ||
+      frames < 1 ||
+      state->stable_checks < 6)
+    return G_SOURCE_CONTINUE;
+
+  return simbox_screenshot_cb (state);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -126,12 +163,14 @@ main (int argc, char **argv)
 
   state.window = harmony_simbox_window_new (width, height);
   state.screenshot = (char *) screenshot;
+  state.delay_ms = delay_ms;
 
   gdk_harmony_display_set_native_window (GDK_HARMONY_DISPLAY (display), state.window);
   gdk_harmony_display_notify_resize (GDK_HARMONY_DISPLAY (display),
                                      width, height, scale);
 
-  g_timeout_add (delay_ms, simbox_screenshot_cb, &state);
+  simbox_start_time = g_get_monotonic_time ();
+  g_timeout_add (250, simbox_wait_cb, &state);
 
   demo_argv[0] = (char *) "gtk4-demo";
   if (demo != NULL && demo[0] != '\0')

@@ -30,4 +30,17 @@ GdkDrag *_gdk_harmony_surface_drag_begin (GdkSurface         *surface,
                                           double              dx,
                                           double              dy);
 
+typedef struct _GdkHarmonyDisplay GdkHarmonyDisplay;
+typedef struct _GdkHarmonyDrag GdkHarmonyDrag;
+
+gboolean _gdk_harmony_dnd_handle_motion (GdkHarmonyDisplay *display,
+                                         double x,
+                                         double y,
+                                         guint32 time);
+gboolean _gdk_harmony_dnd_handle_drop (GdkHarmonyDisplay *display,
+                                       double x,
+                                       double y,
+                                       guint32 time);
+void _gdk_harmony_dnd_cancel (GdkHarmonyDisplay *display);
+
 G_END_DECLS

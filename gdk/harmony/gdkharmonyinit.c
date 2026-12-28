@@ -30,8 +30,8 @@ _gdk_harmony_init_bootstrap_environment (void)
   const char *data_dir = g_getenv ("GTK_HARMONY_DATA_DIR");
   char *share = NULL;
   char *schemas = NULL;
-  char *pixbuf = NULL;
   char *locale = NULL;
+  char *fonts = NULL;
 
   g_setenv ("GDK_BACKEND", "harmony", FALSE);
 
@@ -47,14 +47,14 @@ _gdk_harmony_init_bootstrap_environment (void)
   locale = g_build_filename (data_dir, "share", "locale", NULL);
   g_setenv ("GTK_LOCALEDIR", locale, FALSE);
 
-  pixbuf = g_build_filename (data_dir, "lib", "gdk-pixbuf-2.0", "2.10.0", "loaders.cache", NULL);
-  if (g_file_test (pixbuf, G_FILE_TEST_IS_REGULAR))
-    g_setenv ("GDK_PIXBUF_MODULE_FILE", pixbuf, FALSE);
+  fonts = g_build_filename (data_dir, "share", "fonts.conf", NULL);
+  if (g_file_test (fonts, G_FILE_TEST_IS_REGULAR))
+    g_setenv ("FONTCONFIG_FILE", fonts, FALSE);
 
   g_free (share);
   g_free (schemas);
-  g_free (pixbuf);
   g_free (locale);
+  g_free (fonts);
 }
 
 void

@@ -37,6 +37,8 @@ struct _GdkHarmonySurface
   cairo_surface_t *buffer;
   int buffer_width;
   int buffer_height;
+
+  GdkCursor *cursor;
 };
 
 struct _GdkHarmonySurfaceClass
@@ -56,5 +58,8 @@ void _gdk_harmony_surface_set_buffer (GdkHarmonySurface *self,
                                       cairo_surface_t *buffer);
 cairo_surface_t *_gdk_harmony_surface_get_buffer (GdkHarmonySurface *self);
 void _gdk_harmony_surface_forget_surface (GdkHarmonySurface *self);
+void _gdk_harmony_surface_set_cursor (GdkHarmonySurface *self,
+                                      GdkCursor *cursor);
+GdkCursor *_gdk_harmony_surface_get_cursor (GdkHarmonySurface *self);
 
 G_END_DECLS

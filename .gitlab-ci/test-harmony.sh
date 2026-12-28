@@ -5,7 +5,7 @@
 # Run the GTK4 demo on the harmony platform with the latest simbox harness
 # and capture a screenshot for confirmation.
 #
-# The harmony GDK backend targets aarch64-linux-ohos. When no device or
+# The harmony GDK backend targets the aarch64 harmony ABI. When no device or
 # cloud emulator is attached, the cross-compiled demo is executed on the
 # host with the simbox harness (build-aux/harmony/simbox): an in-memory
 # OHNativeWindow implementation plus an aarch64 user-mode CPU emulator and
@@ -35,9 +35,9 @@
 #   HARMONY_TEST_WIDTH/HEIGHT  simulated surface size (default: 1024x768)
 #   HARMONY_TEST_SCALE         simulated display scale (default: 1)
 #   HARMONY_TEST_DELAY         delay before taking the screenshot in ms
-#                              (default: 3000)
+#                              (default: 8000)
 #   HARMONY_TEST_TIMEOUT       wall clock timeout per renderer in seconds
-#                              (default: 120)
+#                              (default: 300)
 #   HARMONY_TEST_DEMO          optional gtk4-demo page passed as --demo
 #   GTK_HARMONY_TEST_RESULT_DIR  logs, screenshots and reports
 #                              (default: <build>/test-results)
@@ -64,8 +64,8 @@ DEMO="${HARMONY_TEST_DEMO:-}"
 WIDTH="${HARMONY_TEST_WIDTH:-1024}"
 HEIGHT="${HARMONY_TEST_HEIGHT:-768}"
 SCALE="${HARMONY_TEST_SCALE:-1}"
-DELAY="${HARMONY_TEST_DELAY:-3000}"
-TEST_TIMEOUT="${HARMONY_TEST_TIMEOUT:-120}"
+DELAY="${HARMONY_TEST_DELAY:-8000}"
+TEST_TIMEOUT="${HARMONY_TEST_TIMEOUT:-300}"
 DATA_OVERRIDE=""
 GH_MIRROR="${GH_MIRROR:-https://gh-proxy.com/https://github.com}"
 QEMU_VERSION="${HARMONY_QEMU_VERSION:-7.2.0-1}"
@@ -242,20 +242,39 @@ if [ -n "$SDK_NATIVE" ]; then
 fi
 copy_so_tree "$DEPS_PREFIX/lib"
 copy_so_tree "$PREFIX/lib"
-for shim in libnative_window.so libnative_buffer.so libEGL.so libharmony-simbox-compat.so; do
+for shim in libnative_window.so libnative_buffer.so libharmony-simbox-compat.so; do
   if [ -f "$SIMBOX_LIB_DIR/$shim" ]; then
     cp -f "$SIMBOX_LIB_DIR/$shim" "$RUNTIME_DIR/lib/$shim"
   fi
 done
 [ -f "$RUNTIME_DIR/lib/libnative_window.so" ] || die "simbox libnative_window.so missing"
 [ -f "$RUNTIME_DIR/lib/libnative_buffer.so" ] || die "simbox libnative_buffer.so missing"
-[ -f "$RUNTIME_DIR/lib/libEGL.so" ] || die "simbox libEGL.so missing"
 [ -f "$RUNTIME_DIR/lib/libharmony-simbox-compat.so" ] || die "simbox compatibility shim missing"
-# Shared-library names used by libepoxy's dynamic EGL/GLES loading.
-ln -sfn libEGL.so "$RUNTIME_DIR/lib/libEGL.so.1"
-if [ -f "$RUNTIME_DIR/lib/libGLESv3.so" ]; then
-  ln -sfn libGLESv3.so "$RUNTIME_DIR/lib/libGLESv2.so.2"
-fi
+
+# Install real aarch64 software EGL/GLES and Vulkan (llvmpipe/lavapipe) so
+# that GSK_RENDERER=gl and GSK_RENDERER=vulkan actually render instead of
+# falling back to cairo.
+log "Installing aarch64 Mesa/Vulkan runtime for simbox"
+python3 "$ROOT_DIR/build-aux/harmony/simbox/install-runtime-deps.py" \
+  "$ALPINE_MIRROR" "$RESULT_DIR/tools/alpine-apk" "$RUNTIME_DIR"
+# Alpine packages install their libraries under /usr/lib; expose them through
+# /lib as well so that SONAMEs resolved from either directory find Mesa.
+for lib in "$RUNTIME_DIR"/usr/lib/*.so*; do
+  [ -f "$lib" ] || continue
+  ln -sfn "../usr/lib/$(basename "$lib")" "$RUNTIME_DIR/lib/$(basename "$lib")"
+done
+[ -f "$RUNTIME_DIR/lib/libEGL.so.1" ] || die "Mesa EGL runtime missing"
+[ -f "$RUNTIME_DIR/lib/libGLESv2.so.2" ] || die "Mesa GLES runtime missing"
+[ -f "$RUNTIME_DIR/lib/libvulkan.so.1" ] || die "Vulkan loader runtime missing"
+# GTK links against the SDK EGL/GLESv3 SONAMEs; redirect them to Mesa.
+ln -sfn libEGL.so.1 "$RUNTIME_DIR/lib/libEGL.so"
+ln -sfn libGLESv2.so.2 "$RUNTIME_DIR/lib/libGLESv3.so"
+ln -sfn libGLESv2.so.2 "$RUNTIME_DIR/lib/libGLESv2.so"
+# Make the software Vulkan ICD discoverable inside the emulated sysroot.
+mkdir -p "$RUNTIME_DIR/usr/share/vulkan/icd.d"
+cp -f "$RUNTIME_DIR/share/vulkan/icd.d/"*.json "$RUNTIME_DIR/usr/share/vulkan/icd.d/" 2>/dev/null || true
+VULKAN_ICD="$(basename "$(find "$RUNTIME_DIR/usr/share/vulkan/icd.d" -name '*.json' -print -quit 2>/dev/null || true)")"
+[ -n "$VULKAN_ICD" ] && [ "$VULKAN_ICD" != "." ] || die "Vulkan software ICD missing"
 
 # ---------------------------------------------------------------------------
 # Runtime GTK data: prefer the resources packed in the HAP so the installed
@@ -275,12 +294,6 @@ elif [ -n "$HAP_PATH" ]; then
       DATA_DIR="$RUNTIME_DIR/gtk-data"
       rm -rf "$DATA_DIR"
       cp -a "$RAW_GTK" "$DATA_DIR"
-      # The packaged loader cache points at the device rawfile location;
-      # rewrite it to the extracted path used on the verification host.
-      if [ -f "$DATA_DIR/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" ]; then
-        sed -i "s#/data/storage/el2/base/haps/entry/resources/rawfile/gtk/#$DATA_DIR/#g" \
-          "$DATA_DIR/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
-      fi
     fi
   fi
 fi
@@ -427,6 +440,12 @@ verify_renderer () {
     GSK_RENDERER="$renderer"
     GTK_HARMONY_DATA_DIR="$DATA_DIR"
     FONTCONFIG_FILE="$FONTCONF"
+    EGL_PLATFORM=surfaceless
+    LIBGL_ALWAYS_SOFTWARE=1
+    MESA_GL_VERSION_OVERRIDE=3.3
+    MESA_GLSL_VERSION_OVERRIDE=330
+    GALLIUM_DRIVER=llvmpipe
+    VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/$VULKAN_ICD"
     LANG="${LANG:-C.UTF-8}"
   )
   if [ -n "${GSK_DEBUG:-}" ]; then
@@ -437,6 +456,9 @@ verify_renderer () {
   fi
   if [ -n "${G_MESSAGES_DEBUG:-}" ]; then
     env_args+=("G_MESSAGES_DEBUG=$G_MESSAGES_DEBUG")
+  fi
+  if [ -n "${SIMBOX_DEBUG:-}" ]; then
+    env_args+=("SIMBOX_DEBUG=$SIMBOX_DEBUG")
   fi
 
   log "Running harmony-simbox with GSK_RENDERER=$renderer"
@@ -472,7 +494,7 @@ verify_renderer () {
     echo "GTK4 harmony verification"
     echo "  status:         $status"
     echo "  GSK_RENDERER:   $renderer"
-    echo "  platform:       harmony (aarch64-linux-ohos / simbox)"
+    echo "  platform:       harmony (aarch64 / simbox)"
     echo "  simbox:         $SIMBOX_BIN"
     echo "  emulator:       $QEMU ($($QEMU --version 2>/dev/null | head -1))"
     echo "  surface:        ${WIDTH}x${HEIGHT}@${SCALE}"
@@ -497,7 +519,7 @@ verify_renderer () {
 
 overall=0
 if [ "$GSK_RENDERER" = "all" ]; then
-  GSK_RENDERER="cairo,gl"
+  GSK_RENDERER="cairo,gl,vulkan"
 fi
 IFS=',' read -r -a renderers <<< "$GSK_RENDERER"
 for renderer in "${renderers[@]}"; do

@@ -37,6 +37,9 @@
 #include "gdkharmonyevents-private.h"
 #include "gdkharmonydisplay-private.h"
 #include "gdkharmonyglcontext-private.h"
+#ifdef GDK_RENDERING_VULKAN
+#include "gdkharmonyvulkancontext-private.h"
+#endif
 #include "gdkharmonyinit-private.h"
 #include "gdkharmonykeymap-private.h"
 #include "gdkharmonysurface-private.h"
@@ -339,6 +342,57 @@ harmony_draw_surface_list (cairo_t *cr,
 }
 
 static void
+harmony_draw_cursor (cairo_t *cr,
+                     GdkHarmonyDisplay *self,
+                     double scale)
+{
+  GdkSurface *toplevel;
+  GdkCursor *cursor;
+  GdkTexture *texture;
+  cairo_surface_t *image;
+  double x, y;
+  GdkModifierType state;
+  int width, height;
+  unsigned char *pixels;
+
+  if (self->toplevels == NULL)
+    return;
+
+  toplevel = GDK_SURFACE (self->toplevels->data);
+  cursor = _gdk_harmony_surface_get_cursor (GDK_HARMONY_SURFACE (toplevel));
+  if (cursor == NULL)
+    return;
+
+  texture = gdk_cursor_get_texture (cursor);
+  if (texture == NULL)
+    return;
+
+  _gdk_harmony_events_get_pointer_state (&x, &y, &state);
+  if (x < 0 || y < 0)
+    return;
+
+  width = gdk_texture_get_width (texture);
+  height = gdk_texture_get_height (texture);
+  if (width <= 0 || height <= 0)
+    return;
+
+  pixels = g_malloc ((gsize) width * height * 4);
+  gdk_texture_download (texture, pixels, (gsize) width * 4);
+  image = cairo_image_surface_create_for_data (pixels, CAIRO_FORMAT_ARGB32,
+                                               width, height, width * 4);
+
+  cairo_save (cr);
+  cairo_set_source_surface (cr, image,
+                            x * scale - gdk_cursor_get_hotspot_x (cursor),
+                            y * scale - gdk_cursor_get_hotspot_y (cursor));
+  cairo_paint (cr);
+  cairo_restore (cr);
+
+  cairo_surface_destroy (image);
+  g_free (pixels);
+}
+
+static void
 harmony_flush_to_native_window (GdkHarmonyDisplay *self)
 {
   OHNativeWindow *window = self->native_window;
@@ -499,6 +553,7 @@ _gdk_harmony_display_present (GdkHarmonyDisplay *self)
 
   harmony_draw_surface_list (cr, self, self->toplevels, scale);
   harmony_draw_surface_list (cr, self, self->popups, scale);
+  harmony_draw_cursor (cr, self, scale);
 
   cairo_destroy (cr);
   cairo_surface_flush (self->screen);
@@ -547,8 +602,10 @@ gdk_harmony_display_class_init (GdkHarmonyDisplayClass *klass)
   display_class->toplevel_type = GDK_TYPE_HARMONY_TOPLEVEL;
   display_class->popup_type = GDK_TYPE_HARMONY_POPUP;
   display_class->cairo_context_type = GDK_TYPE_HARMONY_CAIRO_CONTEXT;
-  display_class->vk_context_type = G_TYPE_NONE;
-  display_class->vk_extension_name = NULL;
+#ifdef GDK_RENDERING_VULKAN
+  display_class->vk_context_type = GDK_TYPE_HARMONY_VULKAN_CONTEXT;
+  display_class->vk_extension_name = VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
+#endif
 
   display_class->get_name = gdk_harmony_display_get_name;
   display_class->beep = gdk_harmony_display_beep;
@@ -615,7 +672,8 @@ gdk_harmony_display_set_native_window_sync (GdkHarmonyDisplay *display,
   if (display->native_window == native_window)
     return;
 
-  display->native_window = native_window;  _gdk_harmony_display_window_changed (display);
+  display->native_window = native_window;
+  _gdk_harmony_display_window_changed (display);
 }
 
 typedef struct
@@ -744,7 +802,8 @@ harmony_invoke_touch (gpointer data)
 
   _gdk_harmony_events_deliver_touch (type, invoke->sequence_id,
                                      invoke->x, invoke->y,
-                                     invoke->time ? invoke->time : (guint32) (g_get_monotonic_time () / 1000));
+                                     invoke->time ? invoke->time :
+                                     (guint32) (g_get_monotonic_time () / 1000));
   g_free (invoke);
 
   return G_SOURCE_REMOVE;

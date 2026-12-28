@@ -18,8 +18,6 @@
 #   GTK_HARMONY_HAP          output HAP path (default: <build>/Gtk4Demo.hap)
 #   HARMONY_SRC_CACHE        source tarball cache for build-deps.sh
 #   HARMONY_JOBS             parallel build jobs (default: nproc)
-#   HARMONY_HVIGOR_HOME      directory containing node_modules with @ohos/hvigor
-#                            and @ohos/hvigor-ohos-plugin
 #   HARMONY_NPM_REGISTRY     npm registry used to install hvigor
 #                            (default: https://repo.harmonyos.com/npm/)
 #   GTK_HARMONY_SKIP_DEPS    set to 1 to reuse the dependency prefix
@@ -50,7 +48,6 @@ APP_VERSION="${HARMONY_APP_VERSION:-$(sed -n "s/^ *version: '\([^']*\)'.*/\1/p" 
 HVIGOR_HOME="${HARMONY_HVIGOR_HOME:-$BUILD_DIR/hvigor}"
 NPM_REGISTRY="${HARMONY_NPM_REGISTRY:-https://repo.harmonyos.com/npm/}"
 HVIGOR_VERSION="${HARMONY_HVIGOR_VERSION:-6.26.22}"
-RAW_DEVICE_ROOT="/data/storage/el2/base/haps/entry/resources/rawfile/gtk"
 
 log () { printf '==> %s\n' "$*"; }
 die () { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -65,7 +62,7 @@ find_sdk () {
       "${HARMONY_SDK:-}" \
       "${HARMONY_NDK_HOME:-}" \
       "/opt/harmony-sdk" \
-      "/opt/command-line-tools/sdk/default/openharmony" \
+      "/opt/command-line-tools/sdk/default/harmony" \
       "$HOME/harmony-sdk/sdk" \
       "$HOME/harmony-sdk"; do
     [ -n "$candidate" ] || continue
@@ -135,6 +132,7 @@ if [ "${GTK_HARMONY_SKIP_DEPS:-0}" != 1 ]; then
   HARMONY_PREFIX="$DEPS_PREFIX" \
   HARMONY_DEPS_BUILD_DIR="$DEPS_BUILD_DIR" \
   HARMONY_SRC_CACHE="${HARMONY_SRC_CACHE:-$BUILD_DIR/src}" \
+  HARMONY_GH_MIRROR="${HARMONY_GH_MIRROR:-}" \
   HARMONY_JOBS="$JOBS" \
     "$AUX_DIR/build-deps.sh"
 fi
@@ -166,7 +164,7 @@ if [ "${GTK_HARMONY_SKIP_GTK:-0}" != 1 ]; then
       -Dmacos-backend=false \
       -Dandroid-backend=false \
       -Dharmony-backend=true \
-      -Dvulkan=disabled \
+      -Dvulkan=enabled \
       -Dmedia-gstreamer=disabled \
       -Dprint-cups=disabled \
       -Dcolord=disabled \
@@ -380,9 +378,9 @@ EOF
 
 cp -f "$APP_LIBS"/*.so* "$PROJECT_DIR/entry/libs/arm64-v8a/"
 
-# --- runtime data: schemas, icons, locales, fonts, pixbuf loaders ----------
+# --- runtime data: schemas, icons, locales, fonts --------------------------
 RAW_GTK="$PROJECT_DIR/entry/src/main/resources/rawfile/gtk"
-mkdir -p "$RAW_GTK/share" "$RAW_GTK/lib/gdk-pixbuf-2.0/2.10.0/loaders"
+mkdir -p "$RAW_GTK/share"
 
 copy_dir_if_exists () {
   [ -d "$1" ] || return 0
@@ -430,17 +428,8 @@ for font in \
   fi
 done
 
-# gdk-pixbuf loaders and their cache. The cache is rewritten to the runtime
-# rawfile location where the packaged loaders are visible on the device.
-if [ -d "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders" ]; then
-  cp -f "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/"*.so \
-        "$RAW_GTK/lib/gdk-pixbuf-2.0/2.10.0/loaders/"
-fi
-if [ -f "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" ]; then
-  sed "s#$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders/#$RAW_DEVICE_ROOT/lib/gdk-pixbuf-2.0/2.10.0/loaders/#g" \
-    "$PREFIX/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache" \
-    > "$RAW_GTK/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
-fi
+# GTK4 renders images via GdkTexture; no external pixbuf loader modules or
+# loaders.cache are shipped in the package.
 
 # ---------------------------------------------------------------------------
 # 6. Build the HAP with hvigor
@@ -601,15 +590,11 @@ font_count="$(grep -Eic '^resources/rawfile/gtk/share/fonts/[^/]+\.(ttf|ttc|otf)
 mo_count="$(grep -Eic '^resources/rawfile/gtk/share/locale/[^/]+/LC_MESSAGES/[^/]+\.mo$' <<< "$entries" || true)"
 [ "$mo_count" -gt 0 ] || die "HAP has no bundled translations"
 so_count="$(grep -Eic '^libs/arm64-v8a/.*\.so(\.[0-9]+)*$' <<< "$entries" || true)"
-loader_count="$(grep -Eic '^resources/rawfile/gtk/lib/gdk-pixbuf-2.0/[^/]+/loaders/pixbufloader-[^/]+\.so$' <<< "$entries" || true)"
-if [ "$loader_count" -eq 0 ]; then
-  # gdk-pixbuf was built with its PNG/JPEG loaders statically built in.
-  log "gdk-pixbuf: builtin loaders (no external modules)"
-else
-  log "gdk-pixbuf: $loader_count shared loader modules"
+if grep -qi 'gdk-pixbuf-2.0/.*/loaders' <<< "$entries"; then
+  die "HAP must not ship external pixbuf loaders"
 fi
 log "HAP: $HAP_OUT ($(stat -c %s "$HAP_OUT" 2>/dev/null || stat -f %z "$HAP_OUT") bytes)"
-log "  native libraries: $so_count, fonts: $font_count, locales: $mo_count, pixbuf loaders: $loader_count"
+log "  native libraries: $so_count, fonts: $font_count, locales: $mo_count"
 
 # Verify that shared libraries carry no build-machine absolute paths and
 # that the entry module does not depend on missing libraries.
@@ -622,7 +607,8 @@ for so in "$tmpdir"/libs/arm64-v8a/*.so*; do
     [ -n "$lib" ] || continue
     case "$lib" in
       libc.so|libm.so|libdl.so|libpthread.so|libresolv.so|librt.so|libz.so|\
-      libEGL.so|libGLESv2.so|libGLESv3.so|libnative_window.so|libnative_buffer.so|\
+      libEGL.so|libGLESv2.so|libGLESv3.so|libvulkan.so|libvulkan.so.1|\
+      libnative_window.so|libnative_buffer.so|\
       libhilog_ndk.z.so|libace_napi.z.so|libace_ndk.z.so|libhilog.so|libdl.so|ld-musl-aarch64.so.1)
         continue ;;
     esac

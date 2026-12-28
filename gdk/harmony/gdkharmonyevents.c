@@ -21,6 +21,7 @@
 
 #include "gdkeventsprivate.h"
 
+#include "gdkharmonydnd-private.h"
 #include "gdkharmonydisplay-private.h"
 #include "gdkharmonyevents-private.h"
 #include "gdkharmonykeysyms-private.h"
@@ -114,6 +115,15 @@ _gdk_harmony_events_deliver_motion (double x,
   pointer_y = y;
   last_mouse_time = time;
 
+  if (x < 0 || y < 0)
+    {
+      _gdk_harmony_dnd_cancel (display);
+      return;
+    }
+
+  if (_gdk_harmony_dnd_handle_motion (display, x, y, time))
+    return;
+
   target = _gdk_harmony_display_surface_at (display, x, y, &local_x, &local_y);
   update_pointer_surface (display, target, local_x, local_y, time);
 
@@ -148,6 +158,9 @@ _gdk_harmony_events_deliver_button (GdkEventType type,
   pointer_x = x;
   pointer_y = y;
   last_mouse_time = time;
+
+  if (type == GDK_BUTTON_RELEASE && _gdk_harmony_dnd_handle_drop (display, x, y, time))
+    return;
 
   target = _gdk_harmony_display_surface_at (display, x, y, &local_x, &local_y);
   if (target == NULL)
@@ -298,6 +311,9 @@ _gdk_harmony_events_deliver_key (gboolean press,
 
   if (normal == GDK_KEY_VoidSymbol)
     return;
+
+  if (press && normal == GDK_KEY_Escape && display->drag != NULL)
+    _gdk_harmony_dnd_cancel (display);
 
   if (state & (GDK_SHIFT_MASK | GDK_LOCK_MASK))
     keyval = _gdk_harmony_keysyms_translate_keycode (keycode, TRUE);

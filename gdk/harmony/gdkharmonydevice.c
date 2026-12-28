@@ -30,6 +30,8 @@ gdk_harmony_device_set_surface_cursor (GdkDevice *device,
                                        GdkSurface *surface,
                                        GdkCursor *cursor)
 {
+  if (GDK_IS_HARMONY_SURFACE (surface))
+    _gdk_harmony_surface_set_cursor (GDK_HARMONY_SURFACE (surface), cursor);
 }
 
 static GdkSurface *

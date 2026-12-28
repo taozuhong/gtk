@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #
 # Cross-compile the GTK4 runtime dependency stack for harmony
-# (aarch64-linux-ohos) with the harmony SDK.
+# (aarch64 harmony ABI) with the harmony SDK.
 #
 # The resulting prefix contains shared libraries, headers and pkg-config
 # files for: zlib, libffi, pcre2, expat, libpng, freetype, pixman,
@@ -37,7 +37,8 @@ BUILD_ROOT="${HARMONY_DEPS_BUILD_DIR:-$BUILD_DIR/deps-build}"
 SRC_ROOT="${HARMONY_SRC_CACHE:-$BUILD_DIR/src}"
 JOBS="${HARMONY_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 GH_MIRROR="${HARMONY_GH_MIRROR:-}"
-GNOME_MIRROR="${HARMONY_GNOME_MIRROR:-https://download.gnome.org/sources}"
+GNOME_MIRROR="${HARMONY_GNOME_MIRROR:-https://mirrors.nju.edu.cn/gnome/sources}"
+GNU_MIRROR="${HARMONY_GNU_MIRROR:-https://mirrors.aliyun.com/gnu}"
 
 log () { printf '==> %s\n' "$*"; }
 die () { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -137,7 +138,9 @@ fetch () {
 
   for url in "$@"; do
     log "Downloading $name"
-    if curl -fL --retry 3 --retry-delay 2 -o "$target.part" "$url"; then
+    if curl -fL --retry 2 --retry-delay 2 --connect-timeout 15 \
+           --speed-time 30 --speed-limit 1000 -o "$target.part" "$url" &&
+       tar -tf "$target.part" >/dev/null 2>&1; then
       mv "$target.part" "$target"
       return 0
     fi
@@ -146,19 +149,22 @@ fetch () {
   die "Unable to download $name"
 }
 
+# Emit space-separated candidate URLs on one line so unquoted command
+# substitution passes each URL as a separate argument to fetch().
 gh_url () {
   local path="$1"
   if [ -n "$GH_MIRROR" ]; then
-    printf '%s/%s\n' "${GH_MIRROR%/}" "$path"
+    printf '%s/%s ' "${GH_MIRROR%/}" "$path"
   fi
-  printf 'https://github.com/%s\n' "$path"
+  printf 'https://github.com/%s' "$path"
 }
 
 gnome_url () {
   local path="$1"
-  printf '%s/%s\n' "${GNOME_MIRROR%/}" "$path"
+  printf '%s/%s ' "${GNOME_MIRROR%/}" "$path"
+  printf 'https://download.gnome.org/sources/%s ' "$path"
   if [ -n "$GH_MIRROR" ]; then
-    printf '%s/GNOME/%s\n' "${GH_MIRROR%/}" "$path"
+    printf '%s/GNOME/%s' "${GH_MIRROR%/}" "$path"
   fi
 }
 
@@ -171,10 +177,17 @@ extract () {
     tar -xf "$SRC_ROOT/$archive" -C "$SRC_ROOT"
   fi
   if [ ! -d "$dir" ]; then
-    # GitHub tag archives extract to "<name>-<tag>" directories.
-    local base
-    base="$(basename "$dir")"
-    dir="$(find "$SRC_ROOT" -maxdepth 1 -type d -name "${base%-*}-*" | head -n 1)"
+    # GitHub tag archives extract to a top-level directory that may differ in
+    # case or include a leading "v" in the tag.
+    local discovered base prefix
+    discovered="$(tar -tf "$SRC_ROOT/$archive" | cut -d/ -f1 | grep -v '^$' | head -n 1)"
+    if [ -n "$discovered" ] && [ -d "$SRC_ROOT/$discovered" ]; then
+      dir="$SRC_ROOT/$discovered"
+    else
+      base="$(basename "$dir")"
+      prefix="${base%%-[0-9]*}"
+      dir="$(find "$SRC_ROOT" -maxdepth 1 -type d -iname "${prefix}-*" | head -n 1)"
+    fi
   fi
   printf '%s\n' "$dir"
 }
@@ -249,14 +262,19 @@ ensure_host_gperf () {
   fi
 
   fetch gperf-3.1.tar.gz \
-    "https://mirrors.kernel.org/gnu/gperf/gperf-3.1.tar.gz" \
+    "${GNU_MIRROR%/}/gperf/gperf-3.1.tar.gz" \
+    "https://mirrors.tuna.tsinghua.edu.cn/gnu/gperf/gperf-3.1.tar.gz" \
     "https://ftpmirror.gnu.org/gperf/gperf-3.1.tar.gz"
   log "Building host gperf"
   rm -rf "$BUILD_ROOT/gperf-3.1"
   tar -xf "$SRC_ROOT/gperf-3.1.tar.gz" -C "$BUILD_ROOT"
+  # The cross compiler is exported for target packages; host tools must be
+  # built with the build-machine compiler instead.
   (cd "$BUILD_ROOT/gperf-3.1" &&
-   ./configure --prefix="$host_tools" &&
-   make -j "$JOBS" &&
+   env -u CC -u CXX -u CFLAGS -u CXXFLAGS -u LDFLAGS \
+     CC=gcc CXX=g++ ./configure --prefix="$host_tools" &&
+   env -u CC -u CXX -u CFLAGS -u CXXFLAGS -u LDFLAGS \
+     make -j "$JOBS" &&
    make install)
   export PATH="$host_tools/bin:$PATH"
 }
@@ -276,15 +294,18 @@ ensure_host_sassc () {
   fi
 
   fetch libsass-3.6.6.tar.gz \
-    "https://github.com/sass/libsass/archive/refs/tags/3.6.6.tar.gz"
+    $(gh_url sass/libsass/archive/refs/tags/3.6.6.tar.gz)
   fetch sassc-3.6.2.tar.gz \
-    "https://github.com/sass/sassc/archive/refs/tags/3.6.2.tar.gz"
+    $(gh_url sass/sassc/archive/refs/tags/3.6.2.tar.gz)
   log "Building host sassc"
   libsass_src="$(extract libsass-3.6.6.tar.gz)"
   sassc_src="$(extract sassc-3.6.2.tar.gz)"
-  (cd "$libsass_src" && make -j "$JOBS" BUILDTYPE=Release)
+  (cd "$libsass_src" &&
+   env -u CC -u CXX -u CFLAGS -u CXXFLAGS -u LDFLAGS \
+     make -j "$JOBS" BUILDTYPE=Release)
   (cd "$sassc_src" &&
-   SASS_LIBSASS_PATH="$libsass_src" make -j "$JOBS" BUILDTYPE=Release)
+   env -u CC -u CXX -u CFLAGS -u CXXFLAGS -u LDFLAGS \
+     SASS_LIBSASS_PATH="$libsass_src" make -j "$JOBS" BUILDTYPE=Release)
   mkdir -p "$host_tools/bin"
   cp "$sassc_src/bin/sassc" "$host_tools/bin/sassc"
   export PATH="$host_tools/bin:$PATH"
@@ -299,22 +320,23 @@ ensure_host_sassc
 
 SRC_ZLIB=zlib-1.3.1
 fetch "$SRC_ZLIB.tar.gz" \
-  "$(gh_url madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz)"
+  $(gh_url madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz)
 
 SRC_FFI=libffi-3.4.7
 fetch "$SRC_FFI.tar.gz" \
-  "$(gh_url libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz)"
+  $(gh_url libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz)
 
 SRC_PCRE2=pcre2-10.45
 fetch "$SRC_PCRE2.tar.gz" \
-  "$(gh_url PCRE2Project/pcre2/releases/download/pcre2-10.45/pcre2-10.45.tar.gz)"
+  $(gh_url PCRE2Project/pcre2/releases/download/pcre2-10.45/pcre2-10.45.tar.gz)
 
 SRC_EXPAT=expat-2.7.1
 fetch "$SRC_EXPAT.tar.xz" \
-  "$(gh_url libexpat/libexpat/releases/download/R_2_7_1/expat-2.7.1.tar.xz)"
+  $(gh_url libexpat/libexpat/releases/download/R_2_7_1/expat-2.7.1.tar.xz)
 
 SRC_LIBPNG=libpng-1.6.47
 fetch "$SRC_LIBPNG.tar.xz" \
+  "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.47/libpng-1.6.47.tar.xz?use_mirror=cfhcable" \
   "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.47/libpng-1.6.47.tar.xz"
 
 SRC_FREETYPE=freetype-2.13.3
@@ -337,7 +359,7 @@ fetch "$SRC_GETTEXT.tar.xz" \
 
 SRC_GLIB=glib-2.90.3
 fetch "$SRC_GLIB.tar.xz" \
-  "$(gnome_url glib/2.90/glib-2.90.3.tar.xz)"
+  $(gnome_url glib/2.90/glib-2.90.3.tar.xz)
 
 SRC_CAIRO=cairo-1.18.4
 fetch "$SRC_CAIRO.tar.xz" \
@@ -345,11 +367,11 @@ fetch "$SRC_CAIRO.tar.xz" \
 
 SRC_FRIBIDI=fribidi-1.0.16
 fetch "$SRC_FRIBIDI.tar.xz" \
-  "$(gh_url fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz)"
+  $(gh_url fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz)
 
 SRC_HARFBUZZ=harfbuzz-11.2.1
 fetch "$SRC_HARFBUZZ.tar.xz" \
-  "$(gh_url harfbuzz/harfbuzz/releases/download/11.2.1/harfbuzz-11.2.1.tar.xz)"
+  $(gh_url harfbuzz/harfbuzz/releases/download/11.2.1/harfbuzz-11.2.1.tar.xz)
 
 SRC_LIBDRM=libdrm-2.4.124
 fetch "$SRC_LIBDRM.tar.xz" \
@@ -361,23 +383,31 @@ fetch "$SRC_LIBTIFF.tar.gz" \
 
 SRC_JPEG=libjpeg-turbo-3.1.0
 fetch "$SRC_JPEG.tar.gz" \
-  "$(gh_url libjpeg-turbo/libjpeg-turbo/releases/download/3.1.0/libjpeg-turbo-3.1.0.tar.gz)"
+  $(gh_url libjpeg-turbo/libjpeg-turbo/releases/download/3.1.0/libjpeg-turbo-3.1.0.tar.gz)
 
 SRC_GDKPIXBUF=gdk-pixbuf-2.44.3
 fetch "$SRC_GDKPIXBUF.tar.xz" \
-  "$(gnome_url gdk-pixbuf/2.44/gdk-pixbuf-2.44.3.tar.xz)"
+  $(gnome_url gdk-pixbuf/2.44/gdk-pixbuf-2.44.3.tar.xz)
 
 SRC_EPOXY=libepoxy-1.5.10
 fetch "$SRC_EPOXY.tar.gz" \
-  "$(gh_url anholt/libepoxy/archive/refs/tags/1.5.10.tar.gz)"
+  $(gh_url anholt/libepoxy/archive/refs/tags/1.5.10.tar.gz)
 
 SRC_GRAPHENE=graphene-1.10.8
 fetch "$SRC_GRAPHENE.tar.xz" \
-  "$(gnome_url graphene/1.10/graphene-1.10.8.tar.xz)"
+  $(gnome_url graphene/1.10/graphene-1.10.8.tar.xz)
 
 SRC_PANGO=pango-1.59.0
 fetch "$SRC_PANGO.tar.xz" \
-  "$(gnome_url pango/1.59/pango-1.59.0.tar.xz)"
+  $(gnome_url pango/1.59/pango-1.59.0.tar.xz)
+
+SRC_VULKAN_HEADERS=vulkan-headers-1.4.321
+fetch "$SRC_VULKAN_HEADERS.tar.gz" \
+  $(gh_url KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.321.tar.gz)
+
+SRC_VULKAN_LOADER=vulkan-loader-1.4.321
+fetch "$SRC_VULKAN_LOADER.tar.gz" \
+  $(gh_url KhronosGroup/Vulkan-Loader/archive/refs/tags/v1.4.321.tar.gz)
 
 # --- zlib ------------------------------------------------------------------
 if ! stamped zlib; then
@@ -547,7 +577,8 @@ meson_build libdrm "$dir" \
 dir="$(extract "$SRC_GDKPIXBUF.tar.xz")"
 meson_build gdk-pixbuf "$dir" \
   -Dpng=enabled -Djpeg=enabled -Dtiff=disabled -Dgif=disabled \
-  -Dglycin=disabled -Dothers=disabled -Dintrospection=disabled \
+  -Dglycin=disabled -Dothers=disabled -Dbuiltin_loaders=all \
+  -Dintrospection=disabled \
   -Dtests=false -Dinstalled_tests=false -Dman=false -Ddocumentation=false \
   -Dgio_sniffing=false -Dthumbnailer=disabled -Drelocatable=false
 
@@ -569,5 +600,47 @@ meson_build pango "$dir" \
   -Dintrospection=disabled -Dbuild-testsuite=false -Dbuild-examples=false \
   -Dfontconfig=enabled -Dfreetype=enabled -Dcairo=enabled \
   -Dlibthai=disabled -Dxft=disabled -Dsysprof=disabled
+
+# --- Vulkan headers and loader ---------------------------------------------
+if ! stamped vulkan-headers; then
+  dir="$(extract "$SRC_VULKAN_HEADERS.tar.gz")"
+  bdir="$BUILD_ROOT/vulkan-headers"; rm -rf "$bdir"
+  log "Building vulkan-headers (cmake)"
+  cmake -S "$dir" -B "$bdir" \
+    -DCMAKE_TOOLCHAIN_FILE="$BUILD_ROOT/harmony-cmake-toolchain.cmake" \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DBUILD_TESTS=OFF
+  cmake --install "$bdir"
+  mark_done vulkan-headers
+fi
+
+if ! stamped vulkan-loader; then
+  dir="$(extract "$SRC_VULKAN_LOADER.tar.gz")"
+  bdir="$BUILD_ROOT/vulkan-loader"; rm -rf "$bdir"
+  log "Building vulkan-loader (cmake)"
+  cmake -S "$dir" -B "$bdir" \
+    -DCMAKE_TOOLCHAIN_FILE="$BUILD_ROOT/harmony-cmake-toolchain.cmake" \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DUPDATE_DEPS=OFF -DBUILD_TESTS=OFF -DBUILD_WERROR=OFF \
+    -DBUILD_WSI_XCB_SUPPORT=OFF -DBUILD_WSI_XLIB_SUPPORT=OFF \
+    -DBUILD_WSI_WAYLAND_SUPPORT=OFF \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build "$bdir" -j "$JOBS"
+  cmake --install "$bdir"
+  mark_done vulkan-loader
+fi
+
+cat > "$PREFIX/lib/pkgconfig/vulkan.pc" <<EOF
+prefix=$PREFIX
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: vulkan
+Description: Vulkan loader and headers for harmony
+Version: 1.4.321
+Libs: -L\${libdir} -lvulkan
+Cflags: -I\${includedir}
+EOF
 
 log "Dependency stack installed into $PREFIX"

@@ -32,6 +32,7 @@ struct OHNativeWindow
   uint64_t usage;
   unsigned char *pixels;
   OHNativeWindowBuffer buffer;
+  unsigned int frame_count;
 };
 
 static void
@@ -169,7 +170,15 @@ OH_NativeWindow_NativeWindowFlushBuffer (OHNativeWindow *window,
                                          int fenceFd,
                                          Region region)
 {
+  if (window != NULL)
+    window->frame_count++;
   return 0;
+}
+
+unsigned int
+harmony_simbox_window_get_frame_count (OHNativeWindow *window)
+{
+  return window != NULL ? window->frame_count : 0;
 }
 
 int32_t

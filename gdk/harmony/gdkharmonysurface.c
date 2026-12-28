@@ -188,6 +188,7 @@ gdk_harmony_surface_destroy (GdkSurface *surface,
   display->toplevels = g_list_remove (display->toplevels, self);
   display->popups = g_list_remove (display->popups, self);
   _gdk_harmony_events_forget_surface (self);
+  g_clear_object (&self->cursor);
   g_clear_pointer (&self->buffer, cairo_surface_destroy);
   self->buffer_width = 0;
   self->buffer_height = 0;
@@ -254,6 +255,7 @@ gdk_harmony_surface_finalize (GObject *object)
 {
   GdkHarmonySurface *self = GDK_HARMONY_SURFACE (object);
 
+  g_clear_object (&self->cursor);
   g_clear_pointer (&self->buffer, cairo_surface_destroy);
 
   G_OBJECT_CLASS (gdk_harmony_surface_parent_class)->finalize (object);
@@ -287,4 +289,24 @@ gdk_harmony_surface_init (GdkHarmonySurface *self)
 void
 _gdk_harmony_surface_forget_surface (GdkHarmonySurface *self)
 {
+}
+
+void
+_gdk_harmony_surface_set_cursor (GdkHarmonySurface *self,
+                                 GdkCursor *cursor)
+{
+  if (self->cursor == cursor)
+    return;
+
+  g_clear_object (&self->cursor);
+  if (cursor != NULL)
+    self->cursor = g_object_ref (cursor);
+
+  _gdk_harmony_display_schedule_present (gdk_harmony_display_get_instance ());
+}
+
+GdkCursor *
+_gdk_harmony_surface_get_cursor (GdkHarmonySurface *self)
+{
+  return self->cursor;
 }
